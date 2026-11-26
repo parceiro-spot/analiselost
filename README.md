@@ -126,3 +126,10 @@ Tudo fica no `localStorage` do navegador (`spot_prefatura_v1`), como no dash LOS
 ## Importados dentro de Configuração (dash LOST)
 
 A aba **Importados** saiu da barra de abas do Análise LOST. Para anexar planilhas agora: **Configuração › Importados**. O restante do dash LOST não foi alterado.
+
+## Atualizações recentes do Pré Fatura
+
+- O upload aceita **várias planilhas ao mesmo tempo**. Com `Detectar automaticamente`, cada arquivo é lido individualmente e direcionado para sua própria quinzena conforme o nome do arquivo/aba; o resultado informa a quinzena atribuída a cada arquivo.
+- No ranking de **Motoristas Ofensores**, cada linha é clicável. O detalhe mostra o nome completo da base, nome do pacote, número do pacote (inclusive os números iniciados por `4`), descrição completa, ID da rota, data e valor.
+- A **Evolução no Tempo** inclui todas as quinzenas entre De e Até. De `1ª quinzena/Julho` até `1ª quinzena/Novembro`, por exemplo, entram as duas quinzenas de julho, agosto, setembro e outubro, mais a 1ª de novembro.
+- O símbolo de câmera captura cada bloco e a tela ativa. A imagem é baixada em PNG e, quando autorizado pelo navegador, também é copiada para a área de transferência.

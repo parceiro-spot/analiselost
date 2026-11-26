@@ -165,6 +165,31 @@
       return (pa.year - pb.year) || (pa.month - pb.month) || (pa.q - pb.q);
     });
   }
+  function packageNameFromDescription(description, fallback) {
+    var text = String(description || '');
+    var named = text.match(/(?:PACOTE\s+PERDIDO|LOST\s+PACKAGES?\s+PENALTY)\s*:?\s*([A-Z0-9]{5,})/i);
+    if (named) return named[1].toUpperCase();
+    return String(fallback || '').trim() || '—';
+  }
+  function packageNumberFromDescription(description, fallback) {
+    var number = String(description || '').match(/\b4\d{9,}\b/);
+    return number ? number[0] : (String(fallback || '').trim() || '—');
+  }
+  function allQuinzenaKeysBetween(first, last) {
+    var a = qParts(first), b = qParts(last), out = [];
+    if (!a.year || !a.month || !b.year || !b.month) return [];
+    var start = a.year * 12 + a.month - 1, end = b.year * 12 + b.month - 1;
+    if (start > end || (start === end && a.q > b.q)) { var tmp = a; a = b; b = tmp; start = a.year * 12 + a.month - 1; end = b.year * 12 + b.month - 1; }
+    for (var cursor = start; cursor <= end; cursor++) {
+      var year = Math.floor(cursor / 12), month = cursor % 12 + 1;
+      if (cursor === start && a.q === 2) out.push(qKey(year, month, 2));
+      else { out.push(qKey(year, month, 1)); out.push(qKey(year, month, 2)); }
+    }
+    var lastKey = qKey(b.year, b.month, b.q);
+    return out.filter(function (k) { return sortKeys([k, lastKey])[1] === lastKey || k === lastKey; }).filter(function (k) {
+      var p = qParts(k); return (p.year * 12 + p.month - 1 < b.year * 12 + b.month - 1) || (p.year === b.year && p.month === b.month && p.q <= b.q);
+    });
+  }
   function monthFromText(text) {
     var t = normKey(text);
     for (var i = 0; i < MONTHS.length; i++) {
@@ -224,6 +249,7 @@
     state.imports.forEach(function (imp) {
       (imp.rows || []).forEach(function (r) {
         var base = normBase(r[0]);
+        var baseName = String(r[9] != null && r[9] !== '' ? r[9] : (r[0] || base)).trim() || 'SEM BASE';
         var value = Number(r[4]) || 0;
         if (!value && !base) return;
         var driver = String(r[2] || '').trim() || 'NÃO INFORMADO';
@@ -231,6 +257,7 @@
           imp: imp.id,
           q: imp.quinzena,
           base: base || 'SEM BASE',
+          baseName: baseName,
           regional: regionalFromBase(base),
           tipo: tipoFromBase(base, r[1]),
           driver: driver,
@@ -239,12 +266,16 @@
           value: value,
           date: r[5] || '',
           pkg: r[6] || '',
-          route: r[7] || ''
+          route: r[7] || '',
+          description: String(r[8] || '').trim(),
+          packageName: packageNameFromDescription(String(r[8] || ''), r[6] || ''),
+          packageNumber: packageNumberFromDescription(String(r[8] || ''), r[6] || '')
         });
       });
     });
     state.entries = out;
-    state.keys = sortKeys(Array.from(new Set(state.imports.map(function (i) { return i.quinzena; }).filter(Boolean))));
+    var importedKeys = sortKeys(Array.from(new Set(state.imports.map(function (i) { return i.quinzena; }).filter(Boolean))));
+    state.keys = importedKeys.length ? allQuinzenaKeysBetween(importedKeys[0], importedKeys[importedKeys.length - 1]) : [];
   }
 
   /* ------------------------------------------------------------- filtros */
@@ -795,8 +826,8 @@
     var qs = activeKeys();
     var byQ = groupBy(list, function (e) { return e.q; });
     $('pfDriverDetailTitle').textContent = name;
-    $('pfDriverDetailSub').textContent = fmtBRL(total) + ' · ' + fmtInt(list.length) + ' pacote(s) · ' +
-      Array.from(new Set(list.map(function (e) { return e.base; }))).join(', ') + ' · ' + byQ.size + ' quinzena(s)';
+    $('pfDriverDetailSub').textContent = fmtBRL(total) + ' · ' + fmtInt(list.length) + ' pacote(s) · Base(s): ' +
+      Array.from(new Set(list.map(function (e) { return e.baseName || e.base; }))).join(', ') + ' · ' + byQ.size + ' quinzena(s)';
 
     drawChart('pfChartDriverEvolucao', {
       type: 'line',
@@ -811,7 +842,7 @@
       options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmtBRL(c.parsed.y); } } } } }
     });
 
-    var byBase = groupBy(list, function (e) { return e.base; });
+    var byBase = groupBy(list, function (e) { return e.baseName || e.base; });
     var bases = Array.from(byBase.values()).sort(function (a, b) { return b.value - a.value; });
     $('pfDriverDetailBases').innerHTML = bases.map(function (g) {
       return '<tr><td><strong>' + esc(g.key) + '</strong></td><td class="num valor">' + fmtBRL(g.value) + '</td><td class="num">' + fmtInt(g.count) + '</td><td class="num">' + fmtInt(g.qs.size) + '</td></tr>';
@@ -819,7 +850,7 @@
 
     var rows = list.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).slice(0, 200);
     $('pfDriverDetailRows').innerHTML = rows.map(function (e) {
-      return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td>' + esc(e.pkg || '—') + '</td><td>' + esc(e.base) + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
+      return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td><strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">Nº ' + esc(e.packageNumber || e.pkg || '—') + '</span></td><td>' + esc(e.baseName || e.base) + '</td><td class="pf-description">' + esc(e.description || '—') + '</td><td class="dim">' + esc(e.route || '—') + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
     }).join('');
   }
 
@@ -1101,7 +1132,7 @@
       var date = (idx.start != null ? parseDateValue(row[idx.start]) : '') || descDate;
       var route = idx.route != null && row[idx.route] != null ? String(row[idx.route]).trim() : '';
 
-      out.push([normBase(baseRaw), String(tipoRaw || '').trim().toUpperCase(), String(idx.driver != null && row[idx.driver] != null ? row[idx.driver] : '').trim(), plate, Math.round(value * 100) / 100, date, pkg, route]);
+      out.push([normBase(baseRaw), String(tipoRaw || '').trim().toUpperCase(), String(idx.driver != null && row[idx.driver] != null ? row[idx.driver] : '').trim(), plate, Math.round(value * 100) / 100, date, pkg, route, desc, String(baseRaw == null ? '' : baseRaw).trim()]);
     }
     if (!out.length) throw new Error('Nenhuma linha com valor foi encontrada na aba "' + sheetName + '".');
     return { sheetName: sheetName, rows: out, detected: detectQuinzenaInfo(wb.SheetNames, fileName, out) };
@@ -1114,16 +1145,52 @@
     box.hidden = false;
     box.innerHTML = html;
   }
+  function cameraSvg() {
+    return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg>';
+  }
+  function captureElement(element, fileName) {
+    if (!window.html2canvas) { alert('O recurso de captura ainda está carregando. Tente novamente em alguns segundos.'); return; }
+    var button = element.querySelector('.pf-capture-btn');
+    if (button) button.classList.add('is-capturing');
+    html2canvas(element, { backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg-main').trim() || '#050505', scale: Math.min(2, window.devicePixelRatio || 1), useCORS: true, logging: false }).then(function (canvas) {
+      canvas.toBlob(function (blob) {
+        if (!blob) return;
+        if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(function () {});
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = fileName + '.png'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+        if (button) { button.title = 'Imagem baixada e copiada'; setTimeout(function () { button.title = 'Capturar e copiar'; }, 2500); }
+      }, 'image/png');
+    }).catch(function (err) { console.error(err); alert('Não foi possível capturar esta tela.'); }).finally(function () { if (button) button.classList.remove('is-capturing'); });
+  }
+  function bindCaptureButtons() {
+    document.querySelectorAll('.chart-card, .import-card').forEach(function (card, index) {
+      var head = card.querySelector('.chart-card-head') || card.querySelector('h3');
+      if (!head || card.querySelector('.pf-card-capture')) return;
+      var button = document.createElement('button');
+      button.type = 'button'; button.className = 'pf-capture-btn pf-card-capture'; button.title = 'Capturar e copiar este bloco'; button.setAttribute('aria-label', 'Capturar e copiar este bloco'); button.innerHTML = cameraSvg();
+      if (head.classList.contains('chart-card-head')) head.appendChild(button); else { button.style.float = 'right'; head.parentNode.insertBefore(button, head.nextSibling); }
+      button.addEventListener('click', function (ev) { ev.stopPropagation(); captureElement(card, 'prefatura-bloco-' + (index + 1)); });
+    });
+    var pageButton = $('pfCapturePage');
+    if (pageButton && !pageButton.dataset.bound) {
+      pageButton.dataset.bound = '1';
+      pageButton.addEventListener('click', function () { var page = document.querySelector('.page.active'); if (page) captureElement(page, 'prefatura-' + (state.page || 'pagina')); });
+    }
+  }
   function handleFiles(fileList) {
     var files = Array.from(fileList || []);
     if (!files.length) return;
     var forcedQ = $('pfImpQuinzena').value;
     var forcedMonth = $('pfImpMes').value;
-    setProgress('<div>Lendo ' + files.length + ' arquivo(s)...</div>');
+    var startedAt = Date.now();
+    var progressTimer = null;
+    setProgress('<div>Lendo ' + files.length + ' arquivo(s)...</div><div class="dim">Preparando a importação...</div>');
     var messages = [];
     var done = 0;
 
     function finish() {
+      if (progressTimer) clearInterval(progressTimer);
       buildEntries();
       if (!state.keys.length) { renderAll(); return; }
       /* mantém o período coerente: "Tudo"/"Última" passam a incluir a planilha nova */
@@ -1133,54 +1200,69 @@
       renderFilterOptions();
       saveStore();
       renderAll();
-      setProgress(messages.join(''));
+      setProgress(messages.join('') + '<div class="dim">Concluído em ' + ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',') + ' s.</div>');
     }
 
-    files.forEach(function (file) {
+    function updateProgress(current, fileName, stage) {
+      var elapsed = ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',');
+      setProgress('<div>Lendo arquivo ' + current + ' de ' + files.length + '...</div><div>' + esc(fileName) + '</div><div class="dim">' + stage + ' · ' + elapsed + ' s</div>');
+    }
+
+    progressTimer = setInterval(function () {
+      if (done < files.length) updateProgress(done + 1, files[done] ? files[done].name : '', 'Ainda processando; planilhas grandes podem levar alguns segundos');
+    }, 3000);
+
+    files.forEach(function (file, fileIndex) {
       var reader = new FileReader();
+      updateProgress(fileIndex + 1, file.name, 'Carregando arquivo');
       reader.onerror = function () {
         messages.push('<div class="err">' + esc(file.name) + ': não foi possível ler o arquivo.</div>');
         if (++done === files.length) finish();
       };
       reader.onload = function (evt) {
-        try {
-          var wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellDates: true });
-          var parsed = parseWorkbook(wb, file.name);
-          var det = parsed.detected;
-          var q = forcedQ === 'auto' ? det.q : +forcedQ;
-          var month = det.month, year = det.year;
-          if (forcedMonth) {
-            var p = forcedMonth.split('-');
-            year = +p[0]; month = +p[1];
-          }
-          var key = qKey(year, month, q);
-          var total = parsed.rows.reduce(function (a, r) { return a + (Number(r[4]) || 0); }, 0);
+        /* Deixa o navegador pintar a etapa antes do parse síncrono do XLSX. */
+        updateProgress(fileIndex + 1, file.name, 'Localizando a aba Lost pack');
+        setTimeout(function () {
+          try {
+            var wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellDates: true, dense: true, cellHTML: false, cellStyles: false, cellNF: false, cellFormula: false });
+            updateProgress(fileIndex + 1, file.name, 'Lendo as linhas da aba Lost pack');
+            var parsed = parseWorkbook(wb, file.name);
+            var det = parsed.detected;
+            var q = forcedQ === 'auto' ? det.q : +forcedQ;
+            var month = det.month, year = det.year;
+            if (forcedMonth) {
+              var p = forcedMonth.split('-');
+              year = +p[0]; month = +p[1];
+            }
+            var key = qKey(year, month, q);
+            var total = parsed.rows.reduce(function (a, r) { return a + (Number(r[4]) || 0); }, 0);
 
-          var existing = state.imports.find(function (i) { return i.fileName === file.name && i.quinzena === key; });
-          if (existing) {
-            existing.rows = parsed.rows;
-            existing.total = total;
-            existing.sheetName = parsed.sheetName;
-            existing.importedAt = new Date().toISOString();
-            messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · planilha atualizada · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
-          } else {
-            state.imports.push({
-              id: 'pf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
-              fileName: file.name,
-              sheetName: parsed.sheetName,
-              quinzena: key,
-              importedAt: new Date().toISOString(),
-              rows: parsed.rows,
-              total: total,
-              count: parsed.rows.length
-            });
-            messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
+            var existing = state.imports.find(function (i) { return i.fileName === file.name && i.quinzena === key; });
+            if (existing) {
+              existing.rows = parsed.rows;
+              existing.total = total;
+              existing.sheetName = parsed.sheetName;
+              existing.importedAt = new Date().toISOString();
+              messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · planilha atualizada · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
+            } else {
+              state.imports.push({
+                id: 'pf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+                fileName: file.name,
+                sheetName: parsed.sheetName,
+                quinzena: key,
+                importedAt: new Date().toISOString(),
+                rows: parsed.rows,
+                total: total,
+                count: parsed.rows.length
+              });
+              messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
+            }
+          } catch (err) {
+            console.error(err);
+            messages.push('<div class="err">' + esc(file.name) + ': ' + esc(err.message || 'erro ao ler a planilha') + '</div>');
           }
-        } catch (err) {
-          console.error(err);
-          messages.push('<div class="err">' + esc(file.name) + ': ' + esc(err.message || 'erro ao ler a planilha') + '</div>');
-        }
-        if (++done === files.length) finish();
+          if (++done === files.length) finish();
+        }, 30);
       };
       reader.readAsArrayBuffer(file);
     });
@@ -1417,6 +1499,7 @@
     try { var t = localStorage.getItem('spot_dashboard_theme_v1'); if (t === 'light') current = 'light'; } catch (e) { }
     document.querySelectorAll('#themeMenu .theme-option').forEach(function (b) { b.classList.toggle('active', b.dataset.theme === current); });
     renderAll();
+    bindCaptureButtons();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
