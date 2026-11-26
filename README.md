@@ -97,3 +97,32 @@ O nome do arquivo reconhece data e turno automaticamente, por exemplo `report_lo
 ## Copiar / salvar print
 
 O print ignora botões Ocultar e o painel de ocultas, converte cores modernas que o html2canvas não entende e, se o navegador recusar copiar, salva o PNG automaticamente. Em caso de erro, a mensagem mostra o detalhe técnico.
+
+## Análise Pré Fatura (novo painel, ao lado do Análise LOST)
+
+Na tela inicial agora existem **dois cartões lado a lado**: `LOST` e `PRÉ FATURA`.
+O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `prefatura.css` e `prefatura.js`, que precisam ficar na mesma pasta de `style.css`).
+
+### O que ele faz
+- Lê **somente a aba `Lost pack`** de cada planilha de pré fatura (o nome do arquivo pode mudar; o reconhecimento é pelo nome da aba).
+- Cada planilha é guardada em uma **quinzena** (`1ª` ou `2ª` do mês). A quinzena é detectada pelo nome do arquivo/aba (`1Q`, `2Q`, `Detalhes 1Q Outubro`, etc.) e pode ser corrigida depois na lista de planilhas importadas (select 1ª/2ª + mês/ano).
+- **Duas planilhas na mesma quinzena** são somadas; a lixeira exclui uma planilha sem afetar as outras.
+- Colunas usadas: `Bases`, `Tipo`, `Descrição`, `ID da rota`, `Data de Inicio`, `Placa`, `Motorista`, `Quantidade`, `Preço unitário` e `Total`. Valor = `Total` quando existir; senão `Preço unitário × Quantidade`.
+- Regional vem do prefixo da base: `SES/EES/EBA` = ES, `SMG/EMG` = MG, `SBA` = BA, `SRJ/ERJ` = RJ, `SSP` = SP, `BRxx` = pela UF. Linha sem base entra como **SEM BASE** (continua somando no total).
+
+### Telas
+1. **Visão Geral** – valor total, pacotes, bases e motoristas ofensores, ticket médio, valor por quinzena, valor por regional, top 10 bases, top 10 motoristas e resumo por quinzena.
+2. **Regionais e Bases** – ranking de regionais (com % do total e variação sobre o período anterior), evolução das regionais por quinzena, ranking de bases (clique em uma base para ver a evolução e os motoristas daquela base) e exportação CSV.
+3. **Motoristas Ofensores** – ranking por valor, pacotes ou reincidência, filtro de valor mínimo, "somente reincidentes (2+ quinzenas)", gráfico dos 15 maiores, distribuição de reincidência, detalhe com bases, quinzenas e pacotes.
+4. **Evolução no Tempo** – série por quinzena ou por mês, total ou uma linha por regional, valor ou pacotes, opção de acumulado, top bases/motoristas do período e comparativo com variação.
+5. **Importar Planilhas** – anexo de uma ou várias planilhas, escolha manual de quinzena/mês, lista das planilhas salvas (com correção de quinzena e exclusão) e resumo por quinzena.
+
+### Período
+Os filtros globais (topo de todas as telas) têm **De/Até por quinzena** e atalhos **Última, 3 meses, 6 meses, 12 meses e Tudo**. Os atalhos contam a partir da última quinzena importada, então "3 meses" mostra as seis últimas quinzenas (três meses) que existirem no navegador.
+
+### Onde ficam os dados
+Tudo fica no `localStorage` do navegador (`spot_prefatura_v1`), como no dash LOST. Nada é enviado para servidor.
+
+## Importados dentro de Configuração (dash LOST)
+
+A aba **Importados** saiu da barra de abas do Análise LOST. Para anexar planilhas agora: **Configuração › Importados**. O restante do dash LOST não foi alterado.

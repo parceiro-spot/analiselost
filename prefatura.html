@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análise Pré Fatura | Parceiro Spot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="prefatura.css">
+<script>(function(){
+  var de=document.documentElement;
+  de.classList.add('in-app');
+  try{var t=localStorage.getItem('spot_dashboard_theme_v1');if(t==='light'||t==='pink')de.classList.add('theme-light');}catch(e){}
+})();</script>
+</head>
+<body class="pf-body">
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <a class="brand-badge" href="index.html" title="Voltar para a tela inicial"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 8h9v8H2z"/><path d="M11 11h5l3 3v2h-8z"/><circle cx="7" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/></svg></a>
+      <div class="brand-text">
+        <div class="eyebrow">Parceiro Spot &middot; Pré Fatura</div>
+        <h1>Análise de <span>Pré Fatura</span></h1>
+      </div>
+    </div>
+    <div class="theme-picker" id="themePicker">
+      <button type="button" class="theme-button" id="themeButton" aria-haspopup="true" aria-expanded="false" title="Mudar aparência">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 4.5 5 5"/><path d="m13 6 5 5"/><path d="M4 20c2.5-1 4.2-2.5 5.2-4.5L17.5 7l-3-3-8.5 8.5C4.7 14.8 4 17.2 4 20Z"/><path d="M3 21h7"/></svg>
+      </button>
+      <div class="theme-menu" id="themeMenu" role="menu">
+        <button type="button" class="theme-option" data-theme="dark" role="menuitem"><span class="theme-dot dark"></span> Escuro original</button>
+        <button type="button" class="theme-option" data-theme="light" role="menuitem"><span class="theme-dot light"></span> Branco com verde</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="nav-bar">
+  <div class="nav-inner">
+    <button class="nav-btn active" data-page="geral"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4v16h16"/><path d="M7 15l3.5-4.5 3 2.5L18 7"/></svg> Visão Geral</button>
+    <button class="nav-btn" data-page="regionais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg> Regionais e Bases</button>
+    <button class="nav-btn" data-page="motoristas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg> Motoristas Ofensores</button>
+    <button class="nav-btn" data-page="tempo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></svg> Evolução no Tempo</button>
+    <button class="nav-btn" data-page="importar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M12.5 11.5 15 14l-2.5 2.5"/></svg> Importar Planilhas</button>
+    <a class="nav-btn pf-nav-link" href="index.html#lost" title="Abrir o dash Análise LOST"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg> Análise LOST</a>
+  </div>
+</div>
+
+<main>
+
+  <!-- ===================== FILTROS GLOBAIS ===================== -->
+  <div class="rev-controls pf-filters" id="pfFilters">
+    <div class="grp"><label for="pfFrom">De (quinzena)</label><select id="pfFrom" aria-label="Quinzena inicial"></select></div>
+    <div class="grp"><label for="pfTo">Até (quinzena)</label><select id="pfTo" aria-label="Quinzena final"></select></div>
+    <div class="grp pf-grp-wide"><label>Período</label>
+      <div class="presets" id="pfPresets">
+        <button type="button" class="preset-btn" data-preset="ultima">Última</button>
+        <button type="button" class="preset-btn" data-preset="3m">3 meses</button>
+        <button type="button" class="preset-btn" data-preset="6m">6 meses</button>
+        <button type="button" class="preset-btn" data-preset="12m">12 meses</button>
+        <button type="button" class="preset-btn active" data-preset="tudo">Tudo</button>
+      </div>
+    </div>
+    <div class="grp"><label for="pfRegional">Regional</label><select id="pfRegional" aria-label="Filtrar por regional"><option value="TODOS">Todas as regionais</option></select></div>
+    <div class="grp"><label for="pfBase">Base</label><select id="pfBase" aria-label="Filtrar por base"><option value="TODAS">Todas as bases</option></select></div>
+    <div class="grp pf-grp-tipo"><label>Tipo</label>
+      <div class="toggle-group" id="pfTipoToggle">
+        <button class="toggle-btn active todos" data-tipo="TODOS">TODOS</button>
+        <button class="toggle-btn svc" data-tipo="SVC">SVC</button>
+        <button class="toggle-btn xpt" data-tipo="XPT">XPT</button>
+      </div>
+    </div>
+    <div class="grp pf-search-grp"><label for="pfSearch">Buscar</label><input type="text" id="pfSearch" placeholder="Motorista, base, pacote..." aria-label="Buscar por motorista, base ou pacote"></div>
+    <button type="button" class="btn-reset" id="pfReset" title="Limpar todos os filtros"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4h4"/></svg> Limpar</button>
+  </div>
+
+  <div class="empty-state pf-empty-state" id="pfEmpty" hidden>
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+    <h2>Nenhuma planilha de pré fatura importada</h2>
+    <p>Vá até <strong>Importar Planilhas</strong> e anexe o arquivo da quinzena. O sistema lê automaticamente a aba <strong>Lost pack</strong>.</p>
+    <button type="button" class="upload-btn pf-empty-btn" id="pfEmptyGo">Importar agora</button>
+  </div>
+
+  <!-- ===================== VISÃO GERAL ===================== -->
+  <div class="page active" id="page-geral">
+    <div class="pf-hero">
+      <div>
+        <h2 class="pf-hero-title">Análise total de pacotes da pré fatura</h2>
+        <p class="pf-hero-sub" id="pfPeriodLabel">Sem planilhas importadas.</p>
+      </div>
+      <div class="pf-hero-chips" id="pfHeroChips"></div>
+    </div>
+
+    <div class="pf-kpis">
+      <div class="pf-kpi main"><div class="lbl">Valor total da pré fatura</div><div class="val" id="pfKpiValor">R$ 0,00</div><div class="pf-delta" id="pfKpiValorDelta"></div></div>
+      <div class="pf-kpi"><div class="lbl">Pacotes</div><div class="val" id="pfKpiPacotes">0</div><div class="pf-delta" id="pfKpiPacotesDelta"></div></div>
+      <div class="pf-kpi"><div class="lbl">Bases ofensoras</div><div class="val" id="pfKpiBases">0</div><div class="pf-kpi-foot" id="pfKpiBasesFoot">&nbsp;</div></div>
+      <div class="pf-kpi"><div class="lbl">Motoristas ofensores</div><div class="val" id="pfKpiMotoristas">0</div><div class="pf-kpi-foot" id="pfKpiMotoristasFoot">&nbsp;</div></div>
+      <div class="pf-kpi"><div class="lbl">Ticket médio</div><div class="val" id="pfKpiTicket">R$ 0,00</div><div class="pf-kpi-foot" id="pfKpiTicketFoot">&nbsp;</div></div>
+    </div>
+
+    <div class="pf-chart-grid">
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Valor por quinzena</h3><div class="chart-hint">Cada barra é uma quinzena importada (1ª e 2ª do mês)</div></div></div>
+        <div class="chart-wrap tall"><canvas id="pfChartQuinzena"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Valor por regional</h3><div class="chart-hint">Participação de cada regional no período</div></div></div>
+        <div class="chart-wrap tall"><canvas id="pfChartRegional"></canvas></div>
+      </div>
+    </div>
+
+    <div class="pf-chart-grid">
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Bases mais ofensoras</h3><div class="chart-hint">10 maiores bases por valor no período</div></div></div>
+        <div class="chart-wrap pf-chart-bases"><canvas id="pfChartBases"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Motoristas ofensores</h3><div class="chart-hint">10 motoristas com maior valor no período</div></div></div>
+        <div class="chart-wrap pf-chart-bases"><canvas id="pfChartMotoristas"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Resumo por quinzena</h3><div class="chart-hint">Total de cada quinzena, com variação sobre a quinzena anterior</div></div></div>
+      <div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>Quinzena</th><th>Valor</th><th>Pacotes</th><th>Bases</th><th>Motoristas</th><th>SVC</th><th>XPT</th><th>Variação</th></tr></thead>
+        <tbody id="pfQuinzenaBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ===================== REGIONAIS E BASES ===================== -->
+  <div class="page" id="page-regionais">
+    <div class="section-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-7h10v7"/></svg> Regionais</div>
+    <div class="pf-chart-grid">
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Valor por regional</h3><div class="chart-hint">Comparativo do período selecionado</div></div></div>
+        <div class="chart-wrap"><canvas id="pfChartRegionaisBar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Evolução das regionais</h3><div class="chart-hint">Valor por quinzena em cada regional</div></div></div>
+        <div class="chart-wrap"><canvas id="pfChartRegionaisLine"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Ranking de regionais</h3><div class="chart-hint">Clique em uma regional para filtrar as bases</div></div></div>
+      <div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>#</th><th>Regional</th><th>Valor</th><th>% do total</th><th>Pacotes</th><th>Bases</th><th>Motoristas</th><th>Ticket médio</th><th>Variação</th></tr></thead>
+        <tbody id="pfRegionaisBody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="section-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg> Bases</div>
+    <div class="chart-card">
+      <div class="chart-card-head">
+        <div><h3>Bases mais ofensoras</h3><div class="chart-hint">Clique em uma base para abrir o detalhe da base</div></div>
+        <div class="pf-head-tools"><span class="pf-count" id="pfBasesCount"></span><button type="button" class="btn-reset" id="pfBasesCsv" title="Baixar a lista de bases em CSV">CSV</button></div>
+      </div>
+      <div class="table-scroll pf-scroll tall"><table class="pf-table">
+        <thead><tr><th>#</th><th>Base</th><th>Regional</th><th>Tipo</th><th>Valor</th><th>% do total</th><th>Pacotes</th><th>Motoristas</th><th>Quinzenas</th><th>Variação</th></tr></thead>
+        <tbody id="pfBasesBody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="chart-card pf-detail-card" id="pfBaseDetail" hidden>
+      <div class="chart-card-head">
+        <div><h3 id="pfBaseDetailTitle">Detalhe da base</h3><div class="chart-hint" id="pfBaseDetailSub"></div></div>
+        <button type="button" class="btn-reset" id="pfBaseDetailClose">Fechar</button>
+      </div>
+      <div class="pf-chart-grid">
+        <div><div class="chart-wrap"><canvas id="pfChartBaseEvolucao"></canvas></div></div>
+        <div><div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Motorista</th><th>Valor</th><th>Pacotes</th><th>Quinzenas</th></tr></thead><tbody id="pfBaseDetailDrivers"></tbody></table></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MOTORISTAS OFENSORES ===================== -->
+  <div class="page" id="page-motoristas">
+    <div class="rev-controls pf-subfilters">
+      <div class="grp"><label for="pfDriverMin">Valor mínimo (R$)</label><input type="text" id="pfDriverMin" inputmode="decimal" placeholder="0 (todos)"></div>
+      <div class="grp"><label for="pfDriverTop">Mostrar</label><select id="pfDriverTop"><option value="20">Top 20</option><option value="50">Top 50</option><option value="100">Top 100</option><option value="0">Todos</option></select></div>
+      <div class="grp pf-check"><label class="pf-check-label"><input type="checkbox" id="pfDriverRepeat"> Somente reincidentes (2+ quinzenas)</label></div>
+      <div class="grp"><label for="pfDriverSort">Ordenar por</label><select id="pfDriverSort"><option value="valor">Valor</option><option value="pacotes">Pacotes</option><option value="quinzenas">Reincidência</option></select></div>
+      <button type="button" class="btn-reset" id="pfDriverCsv" title="Baixar a lista de motoristas em CSV">CSV</button>
+    </div>
+
+    <div class="pf-chart-grid">
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Motoristas ofensores</h3><div class="chart-hint">15 maiores por valor no período</div></div></div>
+        <div class="chart-wrap pf-chart-drivers"><canvas id="pfChartDriversTop"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Reincidência</h3><div class="chart-hint">Motoristas por quantidade de quinzenas em que apareceram</div></div></div>
+        <div class="chart-wrap pf-chart-drivers"><canvas id="pfChartDriversRepeat"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Ranking de motoristas</h3><div class="chart-hint">Clique em um motorista para ver bases, quinzenas e pacotes</div></div><span class="pf-count" id="pfDriversCount"></span></div>
+      <div class="table-scroll pf-scroll tall"><table class="pf-table">
+        <thead><tr><th>#</th><th>Motorista</th><th>Valor</th><th>Pacotes</th><th>Bases</th><th>Regionais</th><th>Quinzenas</th><th>Última ocorrência</th><th>Ticket médio</th></tr></thead>
+        <tbody id="pfDriversBody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="chart-card pf-detail-card" id="pfDriverDetail" hidden>
+      <div class="chart-card-head">
+        <div><h3 id="pfDriverDetailTitle">Detalhe do motorista</h3><div class="chart-hint" id="pfDriverDetailSub"></div></div>
+        <button type="button" class="btn-reset" id="pfDriverDetailClose">Fechar</button>
+      </div>
+      <div class="pf-chart-grid">
+        <div><div class="chart-wrap"><canvas id="pfChartDriverEvolucao"></canvas></div></div>
+        <div><div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Base</th><th>Valor</th><th>Pacotes</th><th>Quinzenas</th></tr></thead><tbody id="pfDriverDetailBases"></tbody></table></div></div>
+      </div>
+      <div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Quinzena</th><th>Pacote</th><th>Base</th><th>Data</th><th>Valor</th></tr></thead><tbody id="pfDriverDetailRows"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- ===================== EVOLUÇÃO NO TEMPO ===================== -->
+  <div class="page" id="page-tempo">
+    <div class="rev-controls pf-subfilters">
+      <div class="grp"><label for="pfTempoAgrup">Agrupar por</label><select id="pfTempoAgrup"><option value="quinzena">Quinzena</option><option value="mes">Mês</option></select></div>
+      <div class="grp"><label for="pfTempoModo">Série</label><select id="pfTempoModo"><option value="total">Total do período</option><option value="regional">Uma linha por regional</option></select></div>
+      <div class="grp"><label for="pfTempoMetrica">Métrica</label><select id="pfTempoMetrica"><option value="valor">Valor (R$)</option><option value="pacotes">Pacotes</option></select></div>
+      <div class="grp pf-check"><label class="pf-check-label"><input type="checkbox" id="pfTempoAcumulado"> Mostrar acumulado</label></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3 id="pfTempoTitle">Evolução do valor</h3><div class="chart-hint">Use os filtros de período (3, 6, 12 meses) para ver a evolução no tempo</div></div></div>
+      <div class="chart-wrap tall"><canvas id="pfChartTempo"></canvas></div>
+    </div>
+
+    <div class="pf-chart-grid">
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Top bases por período</h3><div class="chart-hint">As 5 bases que mais somam no período</div></div></div>
+        <div class="chart-wrap"><canvas id="pfChartTempoBases"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-head"><div><h3>Top motoristas por período</h3><div class="chart-hint">Os 5 motoristas que mais somam no período</div></div></div>
+        <div class="chart-wrap"><canvas id="pfChartTempoDrivers"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Comparativo por período</h3><div class="chart-hint">Valor, pacotes, bases, motoristas e variação em cada período</div></div></div>
+      <div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>Período</th><th>Valor</th><th>Pacotes</th><th>Bases</th><th>Motoristas</th><th>Ticket médio</th><th>Variação</th></tr></thead>
+        <tbody id="pfTempoBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ===================== IMPORTAR ===================== -->
+  <div class="page" id="page-importar">
+    <div class="import-grid pf-import-grid">
+      <div class="import-card">
+        <h3>1) Planilha da pré fatura</h3>
+        <div class="hint"><strong>Aba lida automaticamente: <code>Lost pack</code>.</strong> Anexe o arquivo da quinzena (1ª ou 2ª). O nome do arquivo pode mudar; o que importa é a aba <strong>Lost pack</strong> dentro dele.</div>
+        <div class="import-row2">
+          <div class="form-row" style="margin-bottom:0;"><label for="pfImpQuinzena">Quinzena</label>
+            <select id="pfImpQuinzena"><option value="auto">Detectar automaticamente</option><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select>
+          </div>
+          <div class="form-row" style="margin-bottom:0;"><label for="pfImpMes">Mês/Ano</label><input type="month" id="pfImpMes" aria-label="Mês e ano da pré fatura"></div>
+        </div>
+        <p class="pf-mini-help">Deixe o mês vazio para o sistema ler do nome do arquivo ou da aba <code>Detalhes 1Q/2Q</code>. Você também pode corrigir a quinzena depois, na lista de planilhas importadas.</p>
+        <div class="import-confirm-line"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg> Anexar planilha (.xlsx, .xls, .csv)<input type="file" id="pfFileInput" accept=".xlsx,.xls,.csv" multiple></label></div>
+        <div id="pfImportProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
+        <div class="import-lastbox" id="pfLastBox" style="display:none;margin-top:16px;">
+          <div class="lbl">Última importação</div>
+          <div class="dt" id="pfLastDt">—</div>
+          <div class="meta" id="pfLastMeta">—</div>
+        </div>
+      </div>
+
+      <div class="import-card">
+        <h3>2) Como o sistema organiza</h3>
+        <ul class="pf-bullets">
+          <li><strong>Uma planilha = uma quinzena.</strong> A 1ª quinzena (dias 1 a 15) e a 2ª (dias 16 ao fim) ficam separadas.</li>
+          <li><strong>Duas planilhas na mesma quinzena:</strong> pode anexar as duas; os valores são somados naquela quinzena.</li>
+          <li><strong>Excluir:</strong> use a lixeira na lista de planilhas importadas. O restante do período não é afetado.</li>
+          <li><strong>Nome diferente, conteúdo igual:</strong> o reconhecimento é pela aba <code>Lost pack</code>, não pelo nome do arquivo.</li>
+          <li><strong>Base e regional:</strong> a base vem da coluna <code>Bases</code> e a regional do prefixo (SES/EES/EMB... = ES, SMG/EMG = MG, SBA = BA, SRJ/ERJ = RJ, SSP = SP).</li>
+          <li><strong>Valor:</strong> usa <code>Total</code> quando existe; senão <code>Preço unitário × Quantidade</code>.</li>
+        </ul>
+        <div class="pf-storage" id="pfStorageInfo">Nenhuma planilha salva neste navegador.</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Planilhas importadas</h3><div class="chart-hint">Corrija a quinzena ou exclua uma planilha</div></div><span class="pf-count" id="pfImportsCount"></span></div>
+      <div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>Quinzena</th><th>Arquivo</th><th>Aba lida</th><th>Pacotes</th><th>Valor</th><th>Importado em</th><th></th></tr></thead>
+        <tbody id="pfImportsBody"></tbody>
+      </table></div>
+      <div class="history-empty" id="pfImportsEmpty">Nenhuma planilha importada ainda.</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head"><div><h3>Resumo por quinzena</h3><div class="chart-hint">Quanto cada quinzena soma com as planilhas que estão salvas</div></div></div>
+      <div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>Quinzena</th><th>Planilhas</th><th>Pacotes</th><th>Valor</th><th>SVC</th><th>XPT</th></tr></thead>
+        <tbody id="pfQuinzenaResumoBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>Parceiro Spot Brasil &middot; Análise Pré Fatura &middot; Processamento Local</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="prefatura.js"></script>
+</body>
+</html>
