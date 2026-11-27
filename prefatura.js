@@ -24,7 +24,7 @@
     driverTop: '20',
     driverRepeat: false,
     driverSort: 'valor',
-    tempoAgrup: 'quinzena',
+    tempoAgrup: 'mes',
     tempoModo: 'total',
     tempoMetrica: 'valor',
     tempoAcumulado: false,
@@ -113,6 +113,7 @@
     if (/^(NAN|NONE|NULL|-)$/.test(b)) return '';
     return b;
   }
+  function isUnassignedBase(base) { return /^(BRN|BRX|BRD)(?:\d|$)/i.test(String(base || '')); }
   var UF_REGION = { ES: 'ESPÍRITO SANTO', MG: 'MINAS GERAIS', BA: 'BAHIA', SP: 'SÃO PAULO', RJ: 'RIO DE JANEIRO' };
   function regionalFromBase(base) {
     var b = (base || '').toUpperCase();
@@ -174,6 +175,10 @@
   function packageNumberFromDescription(description, fallback) {
     var number = String(description || '').match(/\b4\d{9,}\b/);
     return number ? number[0] : (String(fallback || '').trim() || '—');
+  }
+  function logisticUrl(number) {
+    var n = String(number || '').replace(/\D/g, '');
+    return n && n.length >= 8 ? 'https://envios.adminml.com/logistics/package-management/package/' + encodeURIComponent(n) : '';
   }
   function allQuinzenaKeysBetween(first, last) {
     var a = qParts(first), b = qParts(last), out = [];
@@ -248,8 +253,9 @@
     var out = [];
     state.imports.forEach(function (imp) {
       (imp.rows || []).forEach(function (r) {
-        var base = normBase(r[0]);
-        var baseName = String(r[9] != null && r[9] !== '' ? r[9] : (r[0] || base)).trim() || 'SEM BASE';
+        var rawBase = normBase(r[0]);
+        var base = isUnassignedBase(rawBase) ? '' : rawBase;
+        var baseName = String(r[9] != null && r[9] !== '' ? r[9] : (r[0] || rawBase)).trim() || 'SEM BASE';
         var value = Number(r[4]) || 0;
         if (!value && !base) return;
         var driver = String(r[2] || '').trim() || 'NÃO INFORMADO';
@@ -331,7 +337,7 @@
       g.count += 1;
       g.drivers.add(e.driverKey);
       g.names.set(e.driver, (g.names.get(e.driver) || 0) + 1);
-      g.bases.add(e.base);
+      g.bases.add(e.baseName || e.base);
       g.regions.add(e.regional);
       g.qs.add(e.q);
     });
@@ -740,7 +746,6 @@
     var byDriver = groupBy(list, function (e) { return e.driverKey; }, function (e) { return e.driver; });
     var arr = Array.from(byDriver.values()).filter(function (g) {
       if (g.value < min) return false;
-      if (state.driverRepeat && g.qs.size < 2) return false;
       return true;
     });
     arr.sort(function (a, b) {
@@ -755,7 +760,7 @@
 
     var body = $('pfDriversBody');
     if (!shown.length) {
-      body.innerHTML = '<tr class="pf-empty-row"><td colspan="9">Nenhum motorista com esses filtros.</td></tr>';
+      body.innerHTML = '<tr class="pf-empty-row"><td colspan="8">Nenhum motorista com esses filtros.</td></tr>';
     } else {
       body.innerHTML = shown.map(function (g, i) {
         var lastQ = Array.from(g.qs).sort().pop();
@@ -765,8 +770,7 @@
           '<td><strong>' + esc(bestName(g)) + '</strong></td>' +
           '<td class="num valor">' + fmtBRL(g.value) + '</td>' +
           '<td class="num">' + fmtInt(g.count) + '</td>' +
-          '<td class="num">' + fmtInt(g.bases.size) + '</td>' +
-          '<td class="dim">' + esc(Array.from(g.regions).map(function (r) { return REGIONAL_SHORT[r] || r; }).join(', ')) + '</td>' +
+          '<td class="dim">' + esc(Array.from(g.bases).join(', ')) + '</td>' +
           '<td class="num">' + fmtInt(g.qs.size) + '</td>' +
           '<td class="dim">' + esc(lastQ ? qShort(lastQ) : '—') + '</td>' +
           '<td class="num">' + fmtBRL(g.count ? g.value / g.count : 0) + '</td></tr>';
@@ -790,21 +794,14 @@
       }
     });
 
-    /* reincidência */
-    var buckets = { '1 quinzena': 0, '2 quinzenas': 0, '3 quinzenas': 0, '4 quinzenas': 0, '5+ quinzenas': 0 };
-    arr.forEach(function (g) {
-      var n = g.qs.size;
-      if (n <= 1) buckets['1 quinzena']++;
-      else if (n === 2) buckets['2 quinzenas']++;
-      else if (n === 3) buckets['3 quinzenas']++;
-      else if (n === 4) buckets['4 quinzenas']++;
-      else buckets['5+ quinzenas']++;
-    });
+    /* resumo simples de pacotes por motorista; a antiga reincidência não é usada como filtro */
+    var buckets = { '1 pacote': 0, '2–5 pacotes': 0, '6–10 pacotes': 0, '11+ pacotes': 0 };
+    arr.forEach(function (g) { if (g.count === 1) buckets['1 pacote']++; else if (g.count <= 5) buckets['2–5 pacotes']++; else if (g.count <= 10) buckets['6–10 pacotes']++; else buckets['11+ pacotes']++; });
     drawChart('pfChartDriversRepeat', {
       type: 'bar',
       data: {
         labels: Object.keys(buckets),
-        datasets: [{ label: 'Motoristas', data: Object.values(buckets), backgroundColor: ['rgba(141,198,63,.45)', 'rgba(255,215,0,.65)', 'rgba(255,152,0,.7)', 'rgba(255,82,82,.75)', 'rgba(224,64,251,.7)'], borderRadius: 6, maxBarThickness: 54 }]
+        datasets: [{ label: 'Motoristas', data: Object.values(buckets), backgroundColor: ['rgba(141,198,63,.45)', 'rgba(255,215,0,.65)', 'rgba(255,152,0,.7)', 'rgba(255,82,82,.75)'], borderRadius: 6, maxBarThickness: 54 }]
       },
       options: {
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.y + ' motorista(s)'; } } } },
@@ -850,7 +847,10 @@
 
     var rows = list.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).slice(0, 200);
     $('pfDriverDetailRows').innerHTML = rows.map(function (e) {
-      return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td><strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">Nº ' + esc(e.packageNumber || e.pkg || '—') + '</span></td><td>' + esc(e.baseName || e.base) + '</td><td class="pf-description">' + esc(e.description || '—') + '</td><td class="dim">' + esc(e.route || '—') + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
+      var number = e.packageNumber || e.pkg || '';
+      var link = logisticUrl(number);
+      var packageCell = '<strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">Nº ' + esc(number || '—') + '</span>' + (link ? '<br><a class="pf-logistic-link" href="' + link + '" target="_blank" rel="noopener">Ver no Logistic ↗</a>' : '');
+      return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td>' + packageCell + '</td><td>' + esc(e.baseName || e.base) + '</td><td class="pf-description">' + esc(e.description || '—') + '</td><td class="dim">' + esc(e.route || '—') + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
     }).join('');
   }
 
@@ -878,14 +878,16 @@
     }
 
     var datasets = [];
-    if (state.tempoModo === 'regional') {
-      var regs = Array.from(new Set(list.map(function (e) { return e.regional; }))).sort(function (a, b) { return REGIONALS.indexOf(a) - REGIONALS.indexOf(b); });
-      datasets = regs.map(function (r, i) {
+    if (state.tempoModo === 'regional' || state.tempoModo === 'base') {
+      var groups = state.tempoModo === 'regional'
+        ? Array.from(new Set(list.map(function (e) { return e.regional; }))).sort(function (a, b) { return REGIONALS.indexOf(a) - REGIONALS.indexOf(b); })
+        : Array.from(groupBy(list, function (e) { return e.base; }).values()).sort(function (a, b) { return b.value - a.value; }).slice(0, 8).map(function (g) { return g.key; });
+      datasets = groups.map(function (r, i) {
         return {
-          label: REGIONAL_SHORT[r] || r,
-          data: seriesFor(function (e) { return e.regional === r; }),
-          borderColor: REGIONAL_COLORS[r] || PALETTE[i % PALETTE.length],
-          backgroundColor: REGIONAL_COLORS[r] || PALETTE[i % PALETTE.length],
+          label: state.tempoModo === 'regional' ? (REGIONAL_SHORT[r] || r) : (r || 'SEM BASE'),
+          data: seriesFor(function (e) { return state.tempoModo === 'regional' ? e.regional === r : e.base === r; }),
+          borderColor: state.tempoModo === 'regional' ? (REGIONAL_COLORS[r] || PALETTE[i % PALETTE.length]) : PALETTE[i % PALETTE.length],
+          backgroundColor: state.tempoModo === 'regional' ? (REGIONAL_COLORS[r] || PALETTE[i % PALETTE.length]) : PALETTE[i % PALETTE.length],
           tension: .32, borderWidth: 2, pointRadius: 2.5, fill: false
         };
       });
@@ -910,13 +912,24 @@
       });
     }
 
+    var valueLabels = {
+      id: 'pfTempoValueLabels',
+      afterDatasetsDraw: function (chart) {
+        if (chart.data.datasets.length !== 1 || metric !== 'valor') return;
+        var ctx = chart.ctx, meta = chart.getDatasetMeta(0), data = chart.data.datasets[0].data;
+        ctx.save(); ctx.font = '600 10px Plus Jakarta Sans, sans-serif'; ctx.fillStyle = legendColor(); ctx.textAlign = 'center';
+        meta.data.forEach(function (point, i) { if (data[i] == null) return; ctx.fillText(fmtShortBRL(data[i]), point.x, point.y - 9); });
+        ctx.restore();
+      }
+    };
     drawChart('pfChartTempo', {
       type: 'line',
+      plugins: [valueLabels],
       data: { labels: labels, datasets: datasets },
       options: {
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { display: state.tempoModo === 'regional', position: 'top', align: 'end', labels: { color: legendColor(), boxWidth: 12, usePointStyle: true, font: { size: 11 } } },
+          legend: { display: state.tempoModo !== 'total', position: 'top', align: 'end', labels: { color: legendColor(), boxWidth: 12, usePointStyle: true, font: { size: 11 } } },
           tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmtVal(c.parsed.y); } } }
         },
         scales: metric === 'valor'
@@ -1023,7 +1036,8 @@
   function findLostSheet(wb) {
     var names = wb.SheetNames || [];
     var n = names.find(function (x) { return /lost\s*_?\s*pack/i.test(x); });
-    if (!n) n = names.find(function (x) { return /lost/i.test(x) && /pack/i.test(x); });
+    if (!n) n = names.find(function (x) { return /^\s*lost\s*$/i.test(x); });
+    if (!n) n = names.find(function (x) { return /lost/i.test(x); });
     if (!n) n = names.find(function (x) { return /perdid/i.test(x) && /pack/i.test(x); });
     return n || null;
   }
@@ -1055,6 +1069,7 @@
         if (!info.month) info.month = mo;
       }
     }
+    info.explicitQ = !!info.q;
     if (!info.q) info.q = 1;
     if (!info.year) info.year = new Date().getFullYear();
     if (!info.month) info.month = new Date().getMonth() + 1;
@@ -1073,7 +1088,7 @@
     var hIdx = -1;
     for (var i = 0; i < Math.min(rows.length, 15); i++) {
       var cells = (rows[i] || []).map(function (c) { return normKey(c); });
-      var hasBase = cells.some(function (c) { return c === 'bases' || c === 'base'; });
+      var hasBase = cells.some(function (c) { return c === 'bases' || c === 'base' || c === 'operacao' || c === 'operacao'; });
       var hasDesc = cells.some(function (c) { return c.indexOf('descri') === 0; });
       if (hasBase && hasDesc) { hIdx = i; break; }
     }
@@ -1083,7 +1098,7 @@
     (rows[hIdx] || []).forEach(function (h, col) {
       var k = normKey(h);
       if (!k) return;
-      if (/^bases?$/.test(k) && idx.base == null) idx.base = col;
+      if (/^bases?$/.test(k) || k === 'operacao' || k === 'operacao') { if (idx.base == null) idx.base = col; }
       else if (k === 'tipo' && idx.tipo == null) idx.tipo = col;
       else if (k.indexOf('descri') === 0 && idx.desc == null) idx.desc = col;
       else if ((k.indexOf('id da rota') === 0 || k === 'id rota' || k === 'rota') && idx.route == null) idx.route = col;
@@ -1138,6 +1153,21 @@
     return { sheetName: sheetName, rows: out, detected: detectQuinzenaInfo(wb.SheetNames, fileName, out) };
   }
 
+  function splitRowsIntoQuinzenas(rows, detected, forcedQ, forcedMonth) {
+    if (forcedQ !== 'auto' || forcedMonth || detected.explicitQ) {
+      var year = detected.year, month = detected.month;
+      if (forcedMonth) { var parts = forcedMonth.split('-'); year = +parts[0]; month = +parts[1]; }
+      return [{ key: qKey(year, month, forcedQ === 'auto' ? detected.q : +forcedQ), rows: rows }];
+    }
+    var groups = {};
+    rows.forEach(function (row) {
+      var match = String(row[5] || '').match(/^(20\d{2})-(\d{2})-(\d{2})/);
+      var key = match ? qKey(+match[1], +match[2], +match[3] <= 15 ? 1 : 2) : qKey(detected.year, detected.month, detected.q);
+      (groups[key] || (groups[key] = [])).push(row);
+    });
+    var keys = sortKeys(Object.keys(groups));
+    return keys.length > 1 ? keys.map(function (key) { return { key: key, rows: groups[key] }; }) : [{ key: qKey(detected.year, detected.month, detected.q), rows: rows }];
+  }
   /* --------------------------------------------------------------- import */
   function setProgress(html) {
     var box = $('pfImportProgress');
@@ -1155,11 +1185,11 @@
     html2canvas(element, { backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg-main').trim() || '#050505', scale: Math.min(2, window.devicePixelRatio || 1), useCORS: true, logging: false }).then(function (canvas) {
       canvas.toBlob(function (blob) {
         if (!blob) return;
-        if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(function () {});
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = fileName + '.png'; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
-        if (button) { button.title = 'Imagem baixada e copiada'; setTimeout(function () { button.title = 'Capturar e copiar'; }, 2500); }
+        if (navigator.clipboard && window.ClipboardItem) {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () {
+            if (button) { button.title = 'Imagem copiada'; setTimeout(function () { button.title = 'Capturar e copiar'; }, 2500); }
+          }).catch(function () { alert('O navegador bloqueou a cópia da imagem. Permita o acesso à área de transferência e tente novamente.'); });
+        } else alert('Este navegador não permite copiar imagens diretamente.');
       }, 'image/png');
     }).catch(function (err) { console.error(err); alert('Não foi possível capturar esta tela.'); }).finally(function () { if (button) button.classList.remove('is-capturing'); });
   }
@@ -1228,35 +1258,31 @@
             updateProgress(fileIndex + 1, file.name, 'Lendo as linhas da aba Lost pack');
             var parsed = parseWorkbook(wb, file.name);
             var det = parsed.detected;
-            var q = forcedQ === 'auto' ? det.q : +forcedQ;
-            var month = det.month, year = det.year;
-            if (forcedMonth) {
-              var p = forcedMonth.split('-');
-              year = +p[0]; month = +p[1];
-            }
-            var key = qKey(year, month, q);
-            var total = parsed.rows.reduce(function (a, r) { return a + (Number(r[4]) || 0); }, 0);
-
-            var existing = state.imports.find(function (i) { return i.fileName === file.name && i.quinzena === key; });
-            if (existing) {
-              existing.rows = parsed.rows;
-              existing.total = total;
-              existing.sheetName = parsed.sheetName;
-              existing.importedAt = new Date().toISOString();
-              messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · planilha atualizada · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
-            } else {
-              state.imports.push({
-                id: 'pf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
-                fileName: file.name,
-                sheetName: parsed.sheetName,
-                quinzena: key,
-                importedAt: new Date().toISOString(),
-                rows: parsed.rows,
-                total: total,
-                count: parsed.rows.length
-              });
-              messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + ' · ' + fmtInt(parsed.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
-            }
+            var segments = splitRowsIntoQuinzenas(parsed.rows, det, forcedQ, forcedMonth);
+            segments.forEach(function (segment) {
+              var key = segment.key;
+              var total = segment.rows.reduce(function (a, r) { return a + (Number(r[4]) || 0); }, 0);
+              var segmentFileName = segments.length > 1 ? file.name + ' · ' + qLabel(key) : file.name;
+              var existing = state.imports.find(function (i) { return i.fileName === segmentFileName && i.quinzena === key; });
+              if (existing) {
+                existing.rows = segment.rows;
+                existing.total = total;
+                existing.sheetName = parsed.sheetName;
+                existing.importedAt = new Date().toISOString();
+              } else {
+                state.imports.push({
+                  id: 'pf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+                  fileName: segmentFileName,
+                  sheetName: parsed.sheetName,
+                  quinzena: key,
+                  importedAt: new Date().toISOString(),
+                  rows: segment.rows,
+                  total: total,
+                  count: segment.rows.length
+                });
+              }
+              messages.push('<div class="ok">' + esc(file.name) + '</div><div>' + esc(qLabel(key)) + (segments.length > 1 ? ' · agrupado automaticamente' : '') + ' · ' + fmtInt(segment.rows.length) + ' pacote(s) · ' + fmtBRL(total) + '</div>');
+            });
           } catch (err) {
             console.error(err);
             messages.push('<div class="err">' + esc(file.name) + ': ' + esc(err.message || 'erro ao ler a planilha') + '</div>');
@@ -1388,7 +1414,6 @@
       renderMotoristas();
     });
     $('pfDriverTop').addEventListener('change', function () { state.driverTop = this.value; renderMotoristas(); });
-    $('pfDriverRepeat').addEventListener('change', function () { state.driverRepeat = this.checked; renderMotoristas(); });
     $('pfDriverSort').addEventListener('change', function () { state.driverSort = this.value; renderMotoristas(); });
     $('pfDriverCsv').addEventListener('click', function () {
       var list = filteredEntries();

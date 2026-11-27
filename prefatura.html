@@ -184,8 +184,7 @@
     <div class="rev-controls pf-subfilters">
       <div class="grp"><label for="pfDriverMin">Valor mínimo (R$)</label><input type="text" id="pfDriverMin" inputmode="decimal" placeholder="0 (todos)"></div>
       <div class="grp"><label for="pfDriverTop">Mostrar</label><select id="pfDriverTop"><option value="20">Top 20</option><option value="50">Top 50</option><option value="100">Top 100</option><option value="0">Todos</option></select></div>
-      <div class="grp pf-check"><label class="pf-check-label"><input type="checkbox" id="pfDriverRepeat"> Somente reincidentes (2+ quinzenas)</label></div>
-      <div class="grp"><label for="pfDriverSort">Ordenar por</label><select id="pfDriverSort"><option value="valor">Valor</option><option value="pacotes">Pacotes</option><option value="quinzenas">Reincidência</option></select></div>
+      <div class="grp"><label for="pfDriverSort">Ordenar por</label><select id="pfDriverSort"><option value="valor">Valor</option><option value="pacotes">Pacotes</option></select></div>
       <button type="button" class="btn-reset" id="pfDriverCsv" title="Baixar a lista de motoristas em CSV">CSV</button>
     </div>
 
@@ -195,7 +194,7 @@
         <div class="chart-wrap pf-chart-drivers"><canvas id="pfChartDriversTop"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-card-head"><div><h3>Reincidência</h3><div class="chart-hint">Motoristas por quantidade de quinzenas em que apareceram</div></div></div>
+        <div class="chart-card-head"><div><h3>Pacotes por motorista</h3><div class="chart-hint">Clique em qualquer motorista no ranking para ver seus pacotes, bases e descrições</div></div></div>
         <div class="chart-wrap pf-chart-drivers"><canvas id="pfChartDriversRepeat"></canvas></div>
       </div>
     </div>
@@ -203,7 +202,7 @@
     <div class="chart-card">
       <div class="chart-card-head"><div><h3>Ranking de motoristas</h3><div class="chart-hint">Clique em um motorista para ver bases, quinzenas e pacotes</div></div><span class="pf-count" id="pfDriversCount"></span></div>
       <div class="table-scroll pf-scroll tall"><table class="pf-table">
-        <thead><tr><th>#</th><th>Motorista</th><th>Valor</th><th>Pacotes</th><th>Bases</th><th>Regionais</th><th>Quinzenas</th><th>Última ocorrência</th><th>Ticket médio</th></tr></thead>
+        <thead><tr><th>#</th><th>Motorista</th><th>Valor</th><th>Pacotes</th><th>Base(s) ofensora(s)</th><th>Quinzenas</th><th>Última ocorrência</th><th>Ticket médio</th></tr></thead>
         <tbody id="pfDriversBody"></tbody>
       </table></div>
     </div>
@@ -224,14 +223,14 @@
   <!-- ===================== EVOLUÇÃO NO TEMPO ===================== -->
   <div class="page" id="page-tempo">
     <div class="rev-controls pf-subfilters">
-      <div class="grp"><label for="pfTempoAgrup">Agrupar por</label><select id="pfTempoAgrup"><option value="quinzena">Quinzena</option><option value="mes">Mês</option></select></div>
-      <div class="grp"><label for="pfTempoModo">Série</label><select id="pfTempoModo"><option value="total">Total do período</option><option value="regional">Uma linha por regional</option></select></div>
+      <div class="grp"><label for="pfTempoAgrup">Agrupar por</label><select id="pfTempoAgrup"><option value="mes" selected>Mês</option><option value="quinzena">Quinzena</option></select></div>
+      <div class="grp"><label for="pfTempoModo">Série</label><select id="pfTempoModo"><option value="total">Total do período</option><option value="regional">Uma linha por regional</option><option value="base">Uma linha por base</option></select></div>
       <div class="grp"><label for="pfTempoMetrica">Métrica</label><select id="pfTempoMetrica"><option value="valor">Valor (R$)</option><option value="pacotes">Pacotes</option></select></div>
       <div class="grp pf-check"><label class="pf-check-label"><input type="checkbox" id="pfTempoAcumulado"> Mostrar acumulado</label></div>
     </div>
 
     <div class="chart-card">
-      <div class="chart-card-head"><div><h3 id="pfTempoTitle">Evolução do valor</h3><div class="chart-hint">Use os filtros de período (3, 6, 12 meses) para ver a evolução no tempo</div></div></div>
+      <div class="chart-card-head"><div><h3 id="pfTempoTitle">Evolução do valor por mês</h3><div class="chart-hint">Selecione o intervalo; o gráfico inclui todas as quinzenas entre o início e o fim e mostra os valores no hover</div></div></div>
       <div class="chart-wrap tall"><canvas id="pfChartTempo"></canvas></div>
     </div>
 
@@ -260,7 +259,7 @@
     <div class="import-grid pf-import-grid">
       <div class="import-card">
         <h3>1) Planilha da pré fatura</h3>
-        <div class="hint"><strong>Aba lida automaticamente: <code>Lost pack</code>.</strong> Anexe o arquivo da quinzena (1ª ou 2ª). O nome do arquivo pode mudar; o que importa é a aba <strong>Lost pack</strong> dentro dele.</div>
+        <div class="hint"><strong>Aba lida automaticamente: <code>Lost pack</code> ou <code>Lost</code>.</strong> Você pode anexar a planilha normal ou a planilha <strong>Desconto</strong>; o nome do arquivo não importa. Não é necessário selecionar linhas com Ctrl+A: o dash lê todas as linhas da aba reconhecida e também aceita vários arquivos de uma vez.</div>
         <div class="import-row2">
           <div class="form-row" style="margin-bottom:0;"><label for="pfImpQuinzena">Quinzena</label>
             <select id="pfImpQuinzena"><option value="auto">Detectar automaticamente</option><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select>

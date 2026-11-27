@@ -465,18 +465,17 @@ document.addEventListener('DOMContentLoaded',function(){
         <div class="import-confirm-line" style="margin-top:18px;"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.2c.6-1.4 2-2.2 3.5-2.2s2.9.8 3.5 2.2M15 10h4M15 13.5h4"/></svg> Anexar planilha motorista<input type="file" id="fileInputDrivers" accept=".xlsx,.xls"></label><button type="button" class="import-ok-btn" id="btnConfirmDrivers" disabled>OK</button></div>
       </div>
       <div class="import-card lost-import-card">
-        <h3>3) Perdidos em rota</h3>
-        <div class="hint"><strong>Planilha de pacotes perdidos em rota.</strong> Anexe o segundo Excel do dia. O painel cruza pacote, rota, origem, destino e motorista com o Risco LM e mostra os possíveis vínculos entre as bases SVC e XPT. Se não houver uma planilha LOST para o dia/turno, a planilha de Pacotes em Rota será usada como a planilha do dia no dashboard LOST; quando a LOST for anexada depois, ela substitui essa base provisória.</div>
+        <h3>3) Planilha LOST / Risco LM</h3>
+        <div class="hint"><strong>Planilha LOST.</strong> O importador principal já reconhece Pacotes em Rota; use este cartão somente para um segundo arquivo LOST/Risco LM do dia, quando necessário.</div>
         <div class="import-lastbox" id="lastImportLost" style="display:none;"><div class="lbl">Última planilha de perdidos em rota</div><div class="dt" id="lastImportLostDt">—</div><div class="meta" id="lastImportLostMeta">—</div></div>
         <div class="import-row2" id="lostDateTurno">
           <div class="form-row" style="margin-bottom:0;"><label>Dia do arquivo</label><input type="date" id="lostDia"></div>
           <div class="form-row" style="margin-bottom:0;"><label>Turno</label><select id="lostTurno"><option value="Manhã">Manhã</option><option value="Tarde">Tarde</option></select></div>
         </div>
                 <div class="route-upload-options">
-          <div class="route-upload-option"><strong>Planilha de Pacotes em Rota</strong><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg> Anexar planilha de Pacotes em Rota<input type="file" id="fileInputLost" accept=".xlsx,.xls,.csv" multiple></label></div>
           <div class="route-upload-option lost-risco-upload"><strong>Planilha LOST / Risco LM</strong><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg> Anexar planilha LOST<input type="file" id="fileInputLostRisco" accept=".xlsx,.xls,.csv" multiple></label></div>
         </div>
-        <div class="import-confirm-line" style="margin-top:18px;"><button type="button" class="import-ok-btn" id="btnConfirmLost" disabled>Importar para Pacotes em Rota</button></div>
+        <div class="import-confirm-line" style="margin-top:18px;"><button type="button" class="import-ok-btn" id="btnConfirmLost" disabled>Importar planilha LOST</button></div>
       </div>
       <div class="import-card">
         <h3>4) Planilha de retorno</h3>
