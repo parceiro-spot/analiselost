@@ -104,7 +104,7 @@ Na tela inicial agora existem **dois cartões lado a lado**: `LOST` e `PRÉ FATU
 O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `prefatura.css` e `prefatura.js`, que precisam ficar na mesma pasta de `style.css`).
 
 ### O que ele faz
-- Lê **somente a aba `Lost pack`** de cada planilha de pré fatura (o nome do arquivo pode mudar; o reconhecimento é pelo nome da aba).
+- Lê a aba `Lost pack` ou `Lost` de cada planilha de pré-fatura (o nome do arquivo pode mudar; o reconhecimento é pelo nome da aba).
 - Cada planilha é guardada em uma **quinzena** (`1ª` ou `2ª` do mês). A quinzena é detectada pelo nome do arquivo/aba (`1Q`, `2Q`, `Detalhes 1Q Outubro`, etc.) e pode ser corrigida depois na lista de planilhas importadas (select 1ª/2ª + mês/ano).
 - **Duas planilhas na mesma quinzena** são somadas; a lixeira exclui uma planilha sem afetar as outras.
 - Colunas usadas: `Bases`, `Tipo`, `Descrição`, `ID da rota`, `Data de Inicio`, `Placa`, `Motorista`, `Quantidade`, `Preço unitário` e `Total`. Valor = `Total` quando existir; senão `Preço unitário × Quantidade`.
@@ -121,7 +121,7 @@ O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `pre
 Os filtros globais (topo de todas as telas) têm **De/Até por quinzena** e atalhos **Última, 3 meses, 6 meses, 12 meses e Tudo**. Os atalhos contam a partir da última quinzena importada, então "3 meses" mostra as seis últimas quinzenas (três meses) que existirem no navegador.
 
 ### Onde ficam os dados
-Tudo fica no `localStorage` do navegador (`spot_prefatura_v1`), como no dash LOST. Nada é enviado para servidor.
+As planilhas da pré-fatura ficam no armazenamento local do navegador via IndexedDB, com migração automática do antigo `localStorage` (`spot_prefatura_v1`) e fallback caso IndexedDB não esteja disponível. Nada é enviado para servidor.
 
 ## Importados dentro de Configuração (dash LOST)
 

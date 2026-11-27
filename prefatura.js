@@ -1,6 +1,6 @@
 /* =====================================================================
    ANÁLISE PRÉ FATURA
-   Lê a aba "Lost pack" das planilhas de pré fatura, organiza por quinzena
+   Lê a aba "Lost pack" ou "Lost" das planilhas de pré fatura, organiza por quinzena
    (1ª e 2ª) e monta as análises de regionais, bases e motoristas ofensores.
    ===================================================================== */
 (function () {
@@ -173,8 +173,10 @@
     return String(fallback || '').trim() || '—';
   }
   function packageNumberFromDescription(description, fallback) {
-    var number = String(description || '').match(/\b4\d{9,}\b/);
-    return number ? number[0] : (String(fallback || '').trim() || '—');
+    /* O ID do pacote fica no fim da descrição. Não depender do primeiro dígito:
+       há relatórios em que o código não começa por 4. */
+    var numbers = String(description || '').match(/\b\d{8,}\b/g);
+    return numbers && numbers.length ? numbers[numbers.length - 1] : (String(fallback || '').trim() || '—');
   }
   function logisticUrl(number) {
     var n = String(number || '').replace(/\D/g, '');
@@ -218,6 +220,21 @@
   }
 
   /* -------------------------------------------------------------- storage */
+  var PF_DB_NAME = 'spot_prefatura_db_v1';
+  var pfDbPromise = null;
+  function openPrefaturaDB() {
+    if (pfDbPromise) return pfDbPromise;
+    pfDbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB indisponível')); return; }
+      var req = indexedDB.open(PF_DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains('app')) req.result.createObjectStore('app', { keyPath: 'key' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Não foi possível abrir o armazenamento')); };
+    });
+    return pfDbPromise;
+  }
   function normalizeImport(raw) {
     var rows = Array.isArray(raw.rows) ? raw.rows : [];
     return {
@@ -231,22 +248,53 @@
       count: rows.length
     };
   }
-  function loadStore() {
+  async function loadStore() {
+    var loaded = false;
+    try {
+      var db = await openPrefaturaDB();
+      var record = await new Promise(function (resolve, reject) {
+        var tx = db.transaction('app', 'readonly');
+        var req = tx.objectStore('app').get('imports');
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+      if (record && Array.isArray(record.imports)) {
+        state.imports = record.imports.map(normalizeImport);
+        loaded = true;
+      }
+    } catch (e) { console.warn('Pré fatura: IndexedDB indisponível; tentando armazenamento legado.', e); }
+    if (loaded) return;
     try {
       var raw = localStorage.getItem(LS_KEY);
       if (!raw) return;
       var data = JSON.parse(raw);
       if (data && Array.isArray(data.imports)) state.imports = data.imports.map(normalizeImport);
     } catch (e) { console.warn('Pré fatura: não foi possível ler o armazenamento.', e); }
+    if (state.imports.length) await saveStore(false);
   }
-  function saveStore() {
+  async function saveStore(showError) {
+    var payload = { v: 2, imports: state.imports };
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({ v: 1, imports: state.imports }));
+      var db = await openPrefaturaDB();
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction('app', 'readwrite');
+        tx.objectStore('app').put({ key: 'imports', v: 2, imports: state.imports, savedAt: new Date().toISOString() });
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+      try { localStorage.removeItem(LS_KEY); } catch (ignore) { }
       return true;
     } catch (e) {
-      console.error(e);
-      alert('Não foi possível salvar no navegador (armazenamento cheio). Exclua planilhas antigas e tente novamente.');
-      return false;
+      console.warn('Pré fatura: falha ao gravar no IndexedDB; usando localStorage.', e);
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(payload));
+        return true;
+      } catch (fallbackError) {
+        console.error(fallbackError);
+        if (showError !== false) alert('Não foi possível salvar no navegador. O armazenamento está cheio; exclua planilhas antigas e tente novamente.');
+        return false;
+      }
     }
   }
   function buildEntries() {
@@ -849,7 +897,7 @@
     $('pfDriverDetailRows').innerHTML = rows.map(function (e) {
       var number = e.packageNumber || e.pkg || '';
       var link = logisticUrl(number);
-      var packageCell = '<strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">Nº ' + esc(number || '—') + '</span>' + (link ? '<br><a class="pf-logistic-link" href="' + link + '" target="_blank" rel="noopener">Ver no Logistic ↗</a>' : '');
+      var packageCell = '<strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">ID do pacote: ' + esc(number || '—') + '</span>' + (link ? '<br><a class="pf-logistic-link" href="' + link + '" target="_blank" rel="noopener" title="Abrir este pacote no Info Logistic">INFO LOGISTIC ↗</a>' : '');
       return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td>' + packageCell + '</td><td>' + esc(e.baseName || e.base) + '</td><td class="pf-description">' + esc(e.description || '—') + '</td><td class="dim">' + esc(e.route || '—') + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
     }).join('');
   }
@@ -1219,16 +1267,16 @@
     var messages = [];
     var done = 0;
 
-    function finish() {
+    async function finish() {
       if (progressTimer) clearInterval(progressTimer);
       buildEntries();
+      await saveStore();
       if (!state.keys.length) { renderAll(); return; }
       /* mantém o período coerente: "Tudo"/"Última" passam a incluir a planilha nova */
       if (state.filters.preset === 'tudo' || state.filters.preset === 'ultima' || !state.filters.preset) {
         applyPreset(state.filters.preset || 'tudo');
       }
       renderFilterOptions();
-      saveStore();
       renderAll();
       setProgress(messages.join('') + '<div class="dim">Concluído em ' + ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',') + ' s.</div>');
     }
@@ -1507,13 +1555,13 @@
   }
 
   /* ------------------------------------------------------------------ init */
-  function init() {
+  async function init() {
     if (window.Chart) {
       Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
       Chart.defaults.font.size = 11;
       Chart.defaults.color = tickColor();
     }
-    loadStore();
+    await loadStore();
     buildEntries();
     if (state.keys.length) {
       state.filters.from = state.keys[0];

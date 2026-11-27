@@ -684,7 +684,7 @@ async function loadPersistedImports(){
   try{ const db=await openImportsDB();
     const all=await new Promise((resolve,reject)=>{const tx=db.transaction('app','readonly'),req=tx.objectStore('app').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
     const idx=all.find(r=>r&&r.key==='imports-index');
-    if(idx&&Array.isArray(idx.ids)){ const byId=new Map(); all.forEach(r=>{ if(r&&typeof r.key==='string'&&r.key.startsWith('imp:')&&r.payload) byId.set(r.payload.id,r.payload); }); const list=idx.ids.map(id=>byId.get(id)).filter(Boolean); list.forEach(imp=>PERSISTED_IMPORT_SIG.set(imp.id,importRecordSig(imp))); return list.map(imp=>({...imp,entries:(imp.entries||[]).map(e=>normalizeLostEntryRouting({...e,date:new Date(e.date)}))})); }
+    if(idx&&Array.isArray(idx.ids)){ const byId=new Map(); all.forEach(r=>{ if(r&&typeof r.key==='string'&&r.key.startsWith('imp:')&&r.payload) byId.set(r.payload.id,r.payload); }); const list=idx.ids.map(id=>byId.get(id)).filter(Boolean); list.forEach(imp=>PERSISTED_IMPORT_SIG.set(imp.id,importRecordSig(imp))); try{localStorage.removeItem(IMPORTS_KEY);}catch(e){} return list.map(imp=>({...imp,entries:(imp.entries||[]).map(e=>normalizeLostEntryRouting({...e,date:new Date(e.date)}))})); }
     const record=all.find(r=>r&&r.key==='imports'); /* formato antigo: migra para o novo na próxima gravação */
     if(record&&Array.isArray(record.payload)) return record.payload.map(imp=>({...imp,entries:(imp.entries||[]).map(e=>normalizeLostEntryRouting({...e,date:new Date(e.date)}))})); }
   catch(err){ console.warn('IndexedDB indisponível; tentando armazenamento legado.',err); }
