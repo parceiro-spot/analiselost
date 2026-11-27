@@ -621,7 +621,14 @@
         labels: baseArr.map(function (g) { return g.key; }),
         datasets: [{ label: 'Valor', data: baseArr.map(function (g) { return g.value; }), backgroundColor: 'rgba(141,198,63,.75)', borderColor: '#8dc63f', borderWidth: 1, borderRadius: 5 }]
       },
-      options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmtBRL(c.parsed.x); } } } } }
+      options: { indexAxis: 'y', onClick: function (ev, elements) {
+        if (!elements.length) return;
+        var target = baseArr[elements[0].index];
+        if (!target) return;
+        state.baseDetail = target.key;
+        setPage('regionais');
+        setTimeout(function () { $('pfBaseDetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0);
+      }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmtBRL(c.parsed.x); }, afterLabel: function () { return 'Clique para ver os pacotes'; } } } } }
     });
 
     /* motoristas */
@@ -634,9 +641,17 @@
       },
       options: {
         indexAxis: 'y',
+        onClick: function (ev, elements) {
+          if (!elements.length) return;
+          var target = drvArr[elements[0].index];
+          if (!target) return;
+          state.driverDetail = target.key;
+          setPage('motoristas');
+          setTimeout(function () { $('pfDriverDetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0);
+        },
         plugins: {
           legend: { display: false },
-          tooltip: { callbacks: { label: function (c) { return fmtBRL(c.parsed.x); }, afterLabel: function (c) { var g = drvArr[c.dataIndex]; return g ? g.count + ' pacote(s) · ' + g.bases.size + ' base(s)' : ''; } } }
+          tooltip: { callbacks: { label: function (c) { return fmtBRL(c.parsed.x); }, afterLabel: function (c) { var g = drvArr[c.dataIndex]; return g ? g.count + ' pacote(s) · ' + g.bases.size + ' base(s) · clique para ver os IDs' : ''; } } }
         }
       }
     });
@@ -784,6 +799,13 @@
     $('pfBaseDetailDrivers').innerHTML = drv.length ? drv.map(function (g) {
       return '<tr><td><strong>' + esc(bestName(g)) + '</strong></td><td class="num valor">' + fmtBRL(g.value) + '</td><td class="num">' + fmtInt(g.count) + '</td><td class="num">' + fmtInt(g.qs.size) + '</td></tr>';
     }).join('') : '<tr class="pf-empty-row"><td colspan="4">Sem motoristas.</td></tr>';
+    var packageRows = list.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).slice(0, 200);
+    $('pfBaseDetailRows').innerHTML = packageRows.length ? packageRows.map(function (e) {
+      var number = e.packageNumber || e.pkg || '';
+      var link = logisticUrl(number);
+      var packageCell = '<strong>' + esc(e.packageName || '—') + '</strong><br><span class="dim">ID do pacote: ' + esc(number || '—') + '</span>' + (link ? '<br><a class="pf-logistic-link" href="' + link + '" target="_blank" rel="noopener" title="Abrir este pacote no Info Logistic">INFO LOGISTIC ↗</a>' : '');
+      return '<tr><td class="dim">' + esc(qShort(e.q)) + '</td><td>' + packageCell + '</td><td>' + esc(e.driver || 'NÃO INFORMADO') + '</td><td class="pf-description">' + esc(e.description || '—') + '</td><td class="dim">' + esc(e.route || '—') + '</td><td class="dim">' + esc(dateBR(e.date)) + '</td><td class="num valor">' + fmtBRL(e.value) + '</td></tr>';
+    }).join('') : '<tr class="pf-empty-row"><td colspan="7">Nenhum pacote encontrado.</td></tr>';
   }
 
   /* ------------------------------------------------------------ motoristas */

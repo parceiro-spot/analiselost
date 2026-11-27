@@ -819,7 +819,7 @@ function extractFileTurno(fileName){
   if(/(^|[^a-z])manha([^a-z]|$)/.test(plainName)) return 'Manhã';
   if(/(^|[^a-z])tarde([^a-z]|$)/.test(plainName)) return 'Tarde';
   const exact=extractFileTime(name);
-  const withoutDate=name.replace(/20\d{2}[-_.]\d{1,2}[-_.]\d{1,2}/g,' ').replace(/(?:^|[^\d])\d{1,2}[-_.]\d{1,2}(?:[^\d]|$)/g,' ');
+  const withoutDate=name.replace(/20\d{2}[-_.]\d{1,2}[-_.]\d{1,2}/g,' ').replace(/(?:^|[^\d])\d{1,2}[-_.]\d{1,2}[-_.](?:20\d{2}|\d{2})(?:[^\d]|$)/g,' ').replace(/(?:^|[^\d])\d{1,2}[-_.]\d{1,2}(?:[^\d]|$)/g,' ');
   const match=withoutDate.match(/(?:^|[_ ])([01]?\d)(?::([0-5]\d)|h([0-5]\d)?)?(?=[ _.-]|$)/i);
   const fallback=exact||(match?(match[1]+(match[2]||match[3]?':'+(match[2]||match[3]):'')):null);
   if(!fallback) return null;
@@ -831,6 +831,8 @@ function extractFileDate(fileName){
   if(m){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),date=new Date(y,mo-1,d);if(date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
   m=s.match(/(?:^|[^\d])(\d{1,2})[-_.](\d{1,2})[-_.](20\d{2})(?:[^\d]|$)/);
   if(m){const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),date=new Date(y,mo-1,d);if(date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+  m=s.match(/(?:^|[^\d])(\d{1,2})[-_.](\d{1,2})[-_.](\d{2})(?:[^\d]|$)/);
+  if(m){const d=Number(m[1]),mo=Number(m[2]),y=2000+Number(m[3]),date=new Date(y,mo-1,d);if(date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
   m=s.match(/(?:^|[^\d])(\d{1,2})[-_.](\d{1,2})(?:[^\d]|$)/);
   if(m){const d=Number(m[1]),mo=Number(m[2]),y=new Date().getFullYear(),date=new Date(y,mo-1,d);if(date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
   return null;
@@ -1219,10 +1221,9 @@ document.getElementById('btnConfirmReturn').addEventListener('click',function(){
 ['input','change'].forEach(evt=>document.getElementById('lostDia').addEventListener(evt,()=>{lostDateManuallySet=true;}));
 function extractSingleFileDate(fileName){
   const name=String(fileName||'');
-  /* Aceita AAAA-MM-DD e também DD.MM.AAAA / DD_MM_AAAA / DD-MM-AAAA (ex.: 19.11.2026-manhã). */
-  const iso=name.match(/20\d{2}[-_.]\d{1,2}[-_.]\d{1,2}/g)||[];
-  const br=name.match(/(?:^|[^\d])\d{1,2}[-_.]\d{1,2}[-_.]20\d{2}(?![\d])/g)||[];
-  return (iso.length+br.length)===1?extractFileDate(name):null;
+  /* Aceita AAAA-MM-DD, DD.MM.AAAA, DD_MM_AAAA, DD-MM-AAAA e ano curto DD.MM.AA. */
+  const tokens=name.match(/20\d{2}[-_.]\d{1,2}[-_.]\d{1,2}|(?:^|[^\d])\d{1,2}[-_.]\d{1,2}[-_.](?:20\d{2}|\d{2})(?=[^\d]|$)/g)||[];
+  return tokens.length===1?extractFileDate(name):null;
 }
 function bindLostUploadInput(id){
   const input=document.getElementById(id); if(!input)return;
