@@ -45,6 +45,7 @@
     <button class="nav-btn" data-page="regionais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg> Regionais e Bases</button>
     <button class="nav-btn" data-page="motoristas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg> Motoristas Ofensores</button>
     <button class="nav-btn" data-page="tempo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></svg> Evolução no Tempo</button>
+    <button class="nav-btn" data-page="comparacao"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h6v14H4zM14 5h6v14h-6z"/><path d="M10 9h4M10 15h4"/></svg> Comparação</button>
     <button class="nav-btn" data-page="importar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M12.5 11.5 15 14l-2.5 2.5"/></svg> Importar Planilhas</button>
     <a class="nav-btn pf-nav-link" href="index.html#lost" title="Abrir o dash Análise LOST"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg> Análise LOST</a>
   </div>
@@ -253,6 +254,34 @@
         <tbody id="pfTempoBody"></tbody>
       </table></div>
     </div>
+  </div>
+
+  <!-- ===================== COMPARAÇÃO LOST X PRÉ FATURA ===================== -->
+  <div class="page" id="page-comparacao">
+    <div class="pf-hero">
+      <div><h2 class="pf-hero-title">Comparação de valores: LOST x Pré Fatura</h2><p class="pf-hero-sub">Review completo desde a primeira data importada, com conferência individual de pacotes para bonificação.</p></div>
+      <div class="pf-head-tools"><button type="button" class="btn-reset" id="pfCompRefresh">Atualizar LOST</button><button type="button" class="btn-reset" id="pfCompPrint">Copiar print</button><button type="button" class="btn-reset" id="pfCompExcel">Gerar Excel</button><button type="button" class="btn-reset" id="pfCompCsv">Exportar CSV</button></div>
+    </div>
+    <div class="chart-card pf-comp-source"><div><h3>Origem dos dados</h3><div class="chart-hint">O comparativo reconhece automaticamente as planilhas já salvas nos dois dashboards. Não é necessário importar a mesma planilha novamente.</div></div><div class="pf-head-tools"><a class="btn-reset pf-source-link" href="index.html#lost">Importar LOST</a><button type="button" class="btn-reset" id="pfCompImportPf">Importar Pré Fatura</button></div><div class="pf-mini-help">No Análise LOST, a origem pode ser o REPORT de pacotes, a planilha de retorno ou o REPORT DRIVER. Os dados de pacotes e valores entram automaticamente na comparação; o REPORT DRIVER continua complementando os nomes dos motoristas no Dash LOST.</div></div>
+    <div class="rev-controls pf-subfilters">
+      <div class="grp"><label for="pfCompFrom">Mês inicial</label><select id="pfCompFrom"><option value="">Todos</option></select></div>
+      <div class="grp"><label for="pfCompTo">Mês final</label><select id="pfCompTo"><option value="">Todos</option></select></div>
+      <div class="grp"><label for="pfCompStatus">Conferência</label><select id="pfCompStatus"><option value="TODOS">Todos</option><option value="AMBOS">Nos dois</option><option value="LOST">Somente LOST</option><option value="PF">Somente Pré Fatura</option></select></div>
+      <div class="grp pf-search-grp"><label for="pfCompSearch">Buscar pacote, motorista ou base</label><input id="pfCompSearch" placeholder="Número do pacote..." type="search"></div>
+    </div>
+    <div class="pf-kpis pf-comp-kpis">
+      <div class="pf-kpi main"><div class="lbl">Valor total Pré Fatura</div><div class="val" id="pfCompPf">R$ 0,00</div></div>
+      <div class="pf-kpi"><div class="lbl">Valor total LOST</div><div class="val" id="pfCompLost">R$ 0,00</div></div>
+      <div class="pf-kpi"><div class="lbl">Encontrado nos dois</div><div class="val" id="pfCompBoth">R$ 0,00</div></div>
+      <div class="pf-kpi"><div class="lbl">Somente LOST</div><div class="val" id="pfCompOnlyLost">R$ 0,00</div></div>
+      <div class="pf-kpi"><div class="lbl">Diferença Pré - LOST</div><div class="val" id="pfCompDiff">R$ 0,00</div></div>
+      <div class="pf-kpi"><div class="lbl">Pacotes conferidos</div><div class="val" id="pfCompCount">0</div></div>
+    </div>
+    <div class="pf-chart-grid">
+      <div class="chart-card"><div class="chart-card-head"><div><h3>Comparação por mês do ano</h3><div class="chart-hint">Valores totais dos pacotes importados em cada mês</div></div></div><div class="chart-wrap tall"><canvas id="pfCompMonthChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-card-head"><div><h3>Resumo por mês</h3></div></div><div class="table-scroll pf-scroll"><table class="pf-table"><thead><tr><th>Mês</th><th>Pré Fatura</th><th>LOST</th><th>Diferença</th><th>Nos dois</th><th>Somente LOST</th></tr></thead><tbody id="pfCompMonthBody"></tbody></table></div></div>
+    </div>
+    <div class="chart-card"><div class="chart-card-head"><div><h3>Conferência por pacote</h3><div class="chart-hint">A chave é o número do pacote; clique no link para abrir o pacote no Logistics</div></div><span class="pf-count" id="pfCompDataSource"></span></div><div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Pacote</th><th>Mês</th><th>Regional</th><th>Base</th><th>Motorista</th><th>Pré Fatura</th><th>LOST</th><th>Diferença</th><th>Status</th><th>Logistics</th></tr></thead><tbody id="pfCompRows"></tbody></table></div></div>
   </div>
 
   <!-- ===================== IMPORTAR ===================== -->

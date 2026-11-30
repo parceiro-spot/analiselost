@@ -29,7 +29,10 @@
     tempoMetrica: 'valor',
     tempoAcumulado: false,
     baseDetail: null,
-    driverDetail: null
+    driverDetail: null,
+    compLost: [],
+    compRows: [],
+    compMonths: []
   };
   var charts = {};
 
@@ -1372,9 +1375,60 @@
     $('pfLastMeta').textContent = qLabel(last.quinzena) + ' · ' + fmtInt(last.rows.length) + ' pacote(s) · ' + fmtBRL(last.total) + ' · ' + new Date(last.importedAt).toLocaleString('pt-BR');
   }
 
+  /* ------------------------------------------------ comparação LOST x PF */
+  function compPackageKey(v) { var s = String(v == null ? '' : v).trim(), m = s.match(/\b(\d{8,})\b/); return m ? m[1] : (s ? normKey(s) : ''); }
+  function compMonth(v) { var d = parseDateValue(v); return d ? d.slice(0, 7) : ''; }
+  function compMonthLabel(k) { if (!k) return 'Sem mês'; var p = k.split('-'); return MONTH_ABBR[(+p[1] || 1) - 1] + '/' + p[0]; }
+  function loadLostForComparison() {
+    return new Promise(function (resolve) {
+      function fallback() { try { var raw = localStorage.getItem('spot_dashboard_imports_v1'); resolve(raw ? JSON.parse(raw) : []); } catch (e) { resolve([]); } }
+      if (!window.indexedDB) return fallback();
+      var req; try { req = indexedDB.open('spot_dashboard_imports_db_v1', 1); } catch (e) { return fallback(); }
+      req.onupgradeneeded = function () { if (!req.result.objectStoreNames.contains('app')) req.result.createObjectStore('app', { keyPath: 'key' }); };
+      req.onerror = fallback;
+      req.onsuccess = function () { var db = req.result; if (!db.objectStoreNames.contains('app')) return fallback(); var r = db.transaction('app', 'readonly').objectStore('app').getAll(); r.onerror = fallback; r.onsuccess = function () { var all = r.result || [], idx = all.find(function (x) { return x && x.key === 'imports-index'; }), list = []; if (idx && Array.isArray(idx.ids)) { var byId = new Map(); all.forEach(function (x) { if (x && /^imp:/.test(x.key || '') && x.payload) byId.set(x.payload.id, x.payload); }); list = idx.ids.map(function (id) { return byId.get(id); }).filter(Boolean); } else { var old = all.find(function (x) { return x && x.key === 'imports' && Array.isArray(x.payload); }); list = old ? old.payload : []; } resolve(list); }; };
+    });
+  }
+  function prepareComparison() {
+    var by = new Map();
+    state.entries.forEach(function (e) { var key = compPackageKey(e.pkg || e.packageNumber || e.description); if (!key) return; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', pfQ: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.pf += Number(e.value) || 0; g.pfRows++; g.pfMonth = g.pfMonth || (e.q ? e.q.slice(0, 7) : compMonth(e.date)); g.pfQ = g.pfQ || e.q || ''; g.base = g.base || e.baseName || e.base || 'SEM BASE'; g.regional = g.regional || e.regional || 'SEM BASE'; g.driver = g.driver || e.driver || 'NÃO INFORMADO'; by.set(key, g); });
+    state.compLost.forEach(function (imp) { var month = compMonth(imp.importDate); (imp.entries || []).forEach(function (e) { var key = compPackageKey(e.pacote || e.package || e.idPacote); if (!key) return; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.lost += toNumber(e.valor != null ? e.valor : e.value); g.lostRows++; g.lostMonth = g.lostMonth || month || compMonth(e.date); g.base = g.base || e.base || 'SEM BASE'; g.regional = g.regional || regionalFromBase(e.base || ''); g.driver = g.driver || e.motorista || e.driver || 'NÃO INFORMADO'; by.set(key, g); }); });
+    state.compRows = Array.from(by.values()).map(function (g) { g.month = g.pfMonth || g.lostMonth || ''; g.diff = g.pf - g.lost; g.status = g.pf > 0 && g.lost > 0 ? 'AMBOS' : (g.lost > 0 ? 'LOST' : 'PF'); return g; });
+    state.compMonths = Array.from(new Set(state.compRows.map(function (g) { return g.month; }).filter(Boolean))).sort();
+  }
+  function comparisonFiltered() { var from = $('pfCompFrom').value, to = $('pfCompTo').value, status = $('pfCompStatus').value, search = normKey($('pfCompSearch').value), months = state.compMonths, i0 = from ? months.indexOf(from) : 0, i1 = to ? months.indexOf(to) : months.length - 1; if (i0 < 0) i0 = 0; if (i1 < 0) i1 = months.length - 1; if (i1 < i0) { var t = i0; i0 = i1; i1 = t; } return state.compRows.filter(function (g) { var mi = months.indexOf(g.month); return (!months.length || (mi >= i0 && mi <= i1)) && (status === 'TODOS' || g.status === status) && (!search || normKey(g.key + ' ' + g.base + ' ' + g.driver).indexOf(search) >= 0); }); }
+  function renderComparacao() {
+    var months = state.compMonths, opts = '<option value="">Todos</option>' + months.map(function (m) { return '<option value="' + m + '">' + compMonthLabel(m) + '</option>'; }).join(''), oldFrom = $('pfCompFrom').value, oldTo = $('pfCompTo').value; $('pfCompFrom').innerHTML = opts; $('pfCompTo').innerHTML = opts; $('pfCompFrom').value = oldFrom; $('pfCompTo').value = oldTo;
+    var list = comparisonFiltered(); if (!list.length) { $('pfCompDataSource').textContent = state.compLost.length ? 'Nenhum pacote no filtro' : 'Nenhuma planilha LOST encontrada'; } else $('pfCompDataSource').textContent = fmtInt(state.compLost.length) + ' planilha(s) LOST · ' + fmtInt(list.length) + ' pacote(s)';
+    var pf = list.reduce(function (a, g) { return a + g.pf; }, 0), lost = list.reduce(function (a, g) { return a + g.lost; }, 0), both = list.filter(function (g) { return g.status === 'AMBOS'; }); $('pfCompPf').textContent = fmtBRL(pf); $('pfCompLost').textContent = fmtBRL(lost); $('pfCompBoth').textContent = fmtBRL(both.reduce(function (a, g) { return a + Math.min(g.pf, g.lost); }, 0)); $('pfCompOnlyLost').textContent = fmtBRL(list.filter(function (g) { return g.status === 'LOST'; }).reduce(function (a, g) { return a + g.lost; }, 0)); $('pfCompDiff').textContent = fmtBRL(pf - lost); $('pfCompCount').textContent = fmtInt(list.length);
+    var byMonth = new Map(); list.forEach(function (g) { var x = byMonth.get(g.month) || { pf: 0, lost: 0, both: 0, onlyLost: 0 }; x.pf += g.pf; x.lost += g.lost; if (g.status === 'AMBOS') x.both++; if (g.status === 'LOST') x.onlyLost++; byMonth.set(g.month, x); }); var mkeys = Array.from(byMonth.keys()).sort();
+    $('pfCompMonthBody').innerHTML = mkeys.map(function (m) { var x = byMonth.get(m); return '<tr><td><strong>' + compMonthLabel(m) + '</strong></td><td class="num valor">' + fmtBRL(x.pf) + '</td><td class="num valor">' + fmtBRL(x.lost) + '</td><td class="num valor">' + fmtBRL(x.pf - x.lost) + '</td><td class="num">' + fmtInt(x.both) + '</td><td class="num">' + fmtInt(x.onlyLost) + '</td></tr>'; }).join('') || '<tr class="pf-empty-row"><td colspan="6">Nenhum pacote no filtro.</td></tr>';
+    $('pfCompRows').innerHTML = list.slice().sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); }).map(function (g) { return '<tr><td><strong>' + esc(g.key) + '</strong></td><td>' + esc(compMonthLabel(g.month)) + '</td><td>' + esc(g.regional) + '</td><td>' + esc(g.base) + '</td><td>' + esc(g.driver) + '</td><td class="num valor">' + fmtBRL(g.pf) + '</td><td class="num valor">' + fmtBRL(g.lost) + '</td><td class="num valor">' + fmtBRL(g.diff) + '</td><td>' + (g.status === 'AMBOS' ? 'Nos dois' : g.status === 'LOST' ? 'Somente LOST' : 'Somente Pré Fatura') + '</td><td><a href="https://envios.adminml.com/logistics/package-management/package/' + encodeURIComponent(g.key) + '" target="_blank" rel="noopener">Abrir</a></td></tr>'; }).join('') || '<tr class="pf-empty-row"><td colspan="10">Nenhum pacote no filtro.</td></tr>';
+    drawChart('pfCompMonthChart', { type: 'bar', data: { labels: mkeys.map(compMonthLabel), datasets: [{ label: 'Pré Fatura', data: mkeys.map(function (m) { return byMonth.get(m).pf; }), backgroundColor: '#8dc63f' }, { label: 'LOST', data: mkeys.map(function (m) { return byMonth.get(m).lost; }), backgroundColor: '#ff5252' }] }, options: { scales: { y: { ticks: { callback: function (v) { return fmtShortBRL(v); } } } } } });
+  }
+  function exportComparisonWorkbook() {
+    if (!window.XLSX) { alert('A biblioteca de Excel ainda está carregando. Tente novamente.'); return; }
+    var list = comparisonFiltered(), wb = XLSX.utils.book_new();
+    var money = function (v) { return Number(v) || 0; }, sum = function (a, f) { return a.reduce(function (x, y) { return x + money(f(y)); }, 0); };
+    var pf = sum(list, function (g) { return g.pf; }), lost = sum(list, function (g) { return g.lost; });
+    function sheet(name, rows, widths) { var ws = XLSX.utils.aoa_to_sheet(rows); if (rows.length) { ws['!autofilter'] = { ref: 'A1:' + XLSX.utils.encode_cell({ r: rows.length - 1, c: rows[0].length - 1 }) }; ws['!freeze'] = { xSplit: 0, ySplit: 1 }; ws['!cols'] = (widths || rows[0].map(function () { return 18; })).map(function (w) { return { wch: w }; }); for (var c = 0; c < rows[0].length; c++) { var cell = ws[XLSX.utils.encode_cell({ r: 0, c: c })]; if (cell) cell.s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '1E5631' } }, alignment: { horizontal: 'center' } }; } } XLSX.utils.book_append_sheet(wb, ws, name); }
+    sheet('Resumo', [['REVIEW LOST X PRÉ FATURA'], ['Período analisado', (state.compMonths[0] || '') + ' até ' + (state.compMonths[state.compMonths.length - 1] || '')], [], ['Indicador', 'Valor'], ['Total Pré Fatura', pf], ['Total LOST', lost], ['Diferença Pré - LOST', pf - lost], ['Pacotes conferidos', list.length], ['Nos dois', list.filter(function (g) { return g.status === 'AMBOS'; }).length], ['Somente LOST', list.filter(function (g) { return g.status === 'LOST'; }).length], ['Somente Pré Fatura', list.filter(function (g) { return g.status === 'PF'; }).length]], [28, 24]);
+    var byMonth = new Map(); list.forEach(function (g) { var x = byMonth.get(g.month) || { pf: 0, lost: 0, both: 0, onlyLost: 0, onlyPf: 0 }; x.pf += g.pf; x.lost += g.lost; if (g.status === 'AMBOS') x.both++; else if (g.status === 'LOST') x.onlyLost++; else x.onlyPf++; byMonth.set(g.month, x); });
+    sheet('Mensal', [['Mês', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes nos dois', 'Somente LOST', 'Somente Pré Fatura']].concat(Array.from(byMonth.keys()).sort().map(function (m) { var x = byMonth.get(m); return [compMonthLabel(m), x.pf, x.lost, x.pf - x.lost, x.both, x.onlyLost, x.onlyPf]; })), [16, 20, 20, 20, 18, 16, 20]);
+    var byQ = new Map(); list.forEach(function (g) { var q = g.pfQ || (g.month ? g.month + ' · período' : 'Sem quinzena'); var x = byQ.get(q) || { pf: 0, lost: 0, count: 0 }; x.pf += g.pf; x.lost += g.lost; x.count++; byQ.set(q, x); });
+    sheet('Por Quinzena', [['Quinzena / período', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes']].concat(Array.from(byQ.keys()).sort().map(function (q) { var x = byQ.get(q); return [qLabel(q) !== q ? qLabel(q) : q, x.pf, x.lost, x.pf - x.lost, x.count]; })), [25, 20, 20, 20, 14]);
+    function grouped(field) { var map = new Map(); list.forEach(function (g) { var k = g[field] || 'SEM INFORMACAO', x = map.get(k) || { pf: 0, lost: 0, count: 0 }; x.pf += g.pf; x.lost += g.lost; x.count++; map.set(k, x); }); return Array.from(map.keys()).sort(function (a, b) { return map.get(b).pf - map.get(a).pf; }).map(function (k) { var x = map.get(k); return [k, x.pf, x.lost, x.pf - x.lost, x.count]; }); }
+    sheet('Regionais', [['Regional', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes']].concat(grouped('regional')), [24, 20, 20, 20, 14]);
+    sheet('Bases', [['Base', 'Regional', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes']].concat((function () { var map = new Map(); list.forEach(function (g) { var k = g.base || 'SEM BASE', x = map.get(k) || { regional: g.regional, pf: 0, lost: 0, count: 0 }; x.pf += g.pf; x.lost += g.lost; x.count++; map.set(k, x); }); return Array.from(map.keys()).sort(function (a, b) { return map.get(b).pf - map.get(a).pf; }).map(function (k) { var x = map.get(k); return [k, x.regional, x.pf, x.lost, x.pf - x.lost, x.count]; }); })()), [22, 24, 20, 20, 20, 14]);
+    sheet('Pacotes', [['Pacote', 'Mês', 'Regional', 'Base', 'Motorista', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Status', 'Link Logistics']].concat(list.slice().sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); }).map(function (g) { return [g.key, compMonthLabel(g.month), g.regional, g.base, g.driver, g.pf, g.lost, g.diff, g.status === 'AMBOS' ? 'Nos dois' : g.status === 'LOST' ? 'Somente LOST' : 'Somente Pré Fatura', 'https://envios.adminml.com/logistics/package-management/package/' + g.key]; })), [18, 14, 24, 22, 28, 20, 18, 20, 20, 65]);
+    wb.Props = { Title: 'Comparação LOST x Pré Fatura', Subject: 'Review financeiro para bonificação', CreatedDate: new Date() };
+    XLSX.writeFile(wb, 'review-lost-pre-fatura.xlsx');
+  }
+
   /* --------------------------------------------------------------- render */
   function renderAll() {
     var hasData = state.entries.length > 0;
+    prepareComparison();
     $('pfEmpty').hidden = hasData || state.page === 'importar';
     $('pfFilters').style.display = state.page === 'importar' ? 'none' : '';
     renderFilterOptions();
@@ -1382,6 +1436,7 @@
     else if (state.page === 'regionais') renderRegionais();
     else if (state.page === 'motoristas') renderMotoristas();
     else if (state.page === 'tempo') renderTempo();
+    else if (state.page === 'comparacao') renderComparacao();
     else if (state.page === 'importar') { renderImportar(); updateLastImportBox(); }
   }
   function setPage(page) {
@@ -1516,6 +1571,14 @@
     $('pfTempoMetrica').addEventListener('change', function () { state.tempoMetrica = this.value; renderTempo(); });
     $('pfTempoAcumulado').addEventListener('change', function () { state.tempoAcumulado = this.checked; renderTempo(); });
 
+    ['pfCompFrom', 'pfCompTo', 'pfCompStatus'].forEach(function (id) { $(id).addEventListener('change', renderComparacao); });
+    $('pfCompSearch').addEventListener('input', renderComparacao);
+    $('pfCompRefresh').addEventListener('click', function () { loadLostForComparison().then(function (list) { state.compLost = list; prepareComparison(); renderComparacao(); }); });
+    $('pfCompPrint').addEventListener('click', function () { captureElement($('page-comparacao'), 'review-lost-pre-fatura'); });
+    $('pfCompExcel').addEventListener('click', exportComparisonWorkbook);
+    $('pfCompImportPf').addEventListener('click', function () { setPage('importar'); });
+    $('pfCompCsv').addEventListener('click', function () { var rows = [['Pacote', 'Mês', 'Regional', 'Base', 'Motorista', 'Pré Fatura', 'LOST', 'Diferença', 'Status']]; comparisonFiltered().forEach(function (g) { rows.push([g.key, compMonthLabel(g.month), g.regional, g.base, g.driver, g.pf.toFixed(2).replace('.', ','), g.lost.toFixed(2).replace('.', ','), g.diff.toFixed(2).replace('.', ','), g.status]); }); downloadCsv('comparacao-lost-prefatura.csv', rows); });
+
     /* importação */
     $('pfFileInput').addEventListener('change', function () {
       handleFiles(this.files);
@@ -1585,6 +1648,8 @@
     }
     await loadStore();
     buildEntries();
+    state.compLost = await loadLostForComparison();
+    prepareComparison();
     if (state.keys.length) {
       state.filters.from = state.keys[0];
       state.filters.to = state.keys[state.keys.length - 1];

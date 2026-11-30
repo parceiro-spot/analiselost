@@ -119,13 +119,17 @@ O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `pre
 2. **Regionais e Bases** – ranking de regionais (com % do total e variação sobre o período anterior), evolução das regionais por quinzena, ranking de bases (clique em uma base para ver a evolução e os motoristas daquela base) e exportação CSV.
 3. **Motoristas Ofensores** – ranking por valor, pacotes ou reincidência, filtro de valor mínimo, "somente reincidentes (2+ quinzenas)", gráfico dos 15 maiores, distribuição de reincidência, detalhe com bases, quinzenas e pacotes.
 4. **Evolução no Tempo** – série por quinzena ou por mês, total ou uma linha por regional, valor ou pacotes, opção de acumulado, top bases/motoristas do período e comparativo com variação.
-5. **Importar Planilhas** – anexo de uma ou várias planilhas, escolha manual de quinzena/mês, lista das planilhas salvas (com correção de quinzena e exclusão) e resumo por quinzena.
+5. **Comparação** – lê o histórico das planilhas LOST já importadas no Análise LOST e compara, por mês e por número de pacote, o valor da Pré Fatura, o valor LOST, a diferença e o status (nos dois, somente LOST ou somente Pré Fatura). Inclui filtros, gráfico mensal, tabela de auditoria, link direto para o Logistics, botão **Copiar print** e botão **Gerar Excel**.
+6. **Importar Planilhas** – anexo de uma ou várias planilhas, escolha manual de quinzena/mês, lista das planilhas salvas (com correção de quinzena e exclusão) e resumo por quinzena.
 
 ### Período
 Os filtros globais (topo de todas as telas) têm **De/Até por quinzena** e atalhos **Última, 3 meses, 6 meses, 12 meses e Tudo**. Os atalhos contam a partir da última quinzena importada, então "3 meses" mostra as seis últimas quinzenas (três meses) que existirem no navegador.
 
 ### Onde ficam os dados
 As planilhas da pré-fatura ficam no armazenamento local do navegador via IndexedDB, com migração automática do antigo `localStorage` (`spot_prefatura_v1`) e fallback caso IndexedDB não esteja disponível. Nada é enviado para servidor.
+As planilhas LOST são consultadas do IndexedDB `spot_dashboard_imports_db_v1` do Análise LOST (com fallback ao `localStorage`). Assim, o review pode começar em julho ou na primeira data disponível, sem depender do filtro global de quinzenas do Pré Fatura.
+O Excel gerado contém as abas `Resumo`, `Mensal`, `Por Quinzena`, `Regionais`, `Bases` e `Pacotes`, com valores completos em reais e o link de Logistics para auditoria pacote a pacote.
+Não é necessário duplicar importações: a Comparação consulta automaticamente os registros já salvos no Análise LOST e no Análise Pré Fatura. A própria aba oferece atalhos para importar LOST no Análise LOST e Pré Fatura no seu importador. O Análise LOST continua aceitando seus três fluxos: relatório de pacotes, planilha de retorno e relatório de motoristas.
 
 ## Importados dentro de Configuração (dash LOST)
 

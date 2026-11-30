@@ -44,6 +44,8 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-kpi.main{background:linear-gradient(150deg,var(--spot-glow),transparent 70%),var(--bg-card);border-color:var(--spot-dark)}
 .pf-kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);font-weight:800}
 .pf-kpi .val{font-family:var(--font-display);font-weight:900;font-size:clamp(20px,2vw,27px);letter-spacing:-.7px;margin-top:8px;color:var(--text-primary)}
+.pf-comp-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.pf-comp-kpis .pf-kpi .val{font-size:clamp(17px,1.7vw,24px)}
 .pf-kpi.main .val{color:var(--spot-green)}
 .pf-kpi-foot{margin-top:6px;font-size:11px;color:var(--text-muted);min-height:14px}
 .pf-delta{margin-top:6px;font-size:11.5px;font-weight:800;min-height:15px;color:var(--text-muted)}
@@ -59,6 +61,10 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .chart-card h3{font-family:var(--font-display);font-weight:800;font-size:14.5px;margin:0;color:var(--text-primary)}
 .chart-hint{font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.45}
 .pf-head-tools{display:flex;align-items:center;gap:10px}
+.pf-comp-source{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;padding:16px 18px}
+.pf-comp-source>div:first-child{flex:1 1 420px}
+.pf-comp-source .pf-mini-help{flex:1 1 100%;margin:0}
+.pf-source-link{display:inline-flex;align-items:center;text-decoration:none}
 .pf-capture-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;padding:0;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-inset);color:var(--text-secondary);cursor:pointer;transition:all .18s}
 .pf-capture-btn:hover{border-color:var(--spot-primary);color:var(--spot-green);transform:translateY(-1px)}
 .pf-capture-btn .ico{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
@@ -68,6 +74,8 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-logistic-link{display:inline-block;margin-top:3px;color:var(--spot-green);font-size:10.5px;font-weight:800;text-decoration:none;white-space:nowrap}
 .pf-logistic-link:hover{text-decoration:underline;color:var(--spot-primary)}
 #pfChartBases,#pfChartMotoristas,#pfChartDriversTop{cursor:pointer}
+#pfCompRows a{color:var(--spot-green);font-weight:800;text-decoration:none}
+#pfCompRows a:hover{text-decoration:underline}
 
 /* ---------- tabelas ---------- */
 .pf-scroll{max-height:420px;margin-top:14px;border:1px solid var(--border-color);border-radius:12px}
@@ -121,6 +129,7 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 /* ---------- responsivo ---------- */
 @media (max-width:1200px){
   .pf-kpis{grid-template-columns:repeat(2,1fr)}
+  .pf-comp-kpis{grid-template-columns:repeat(3,1fr)}
   .pf-kpi.main{grid-column:span 2}
 }
 @media (max-width:1000px){
@@ -130,6 +139,7 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 }
 @media (max-width:640px){
   .pf-kpis{grid-template-columns:1fr 1fr}
+  .pf-comp-kpis{grid-template-columns:1fr 1fr}
   .pf-kpi.main{grid-column:span 2}
   .pf-filters,.pf-subfilters{padding:14px}
   .pf-filters .grp,.pf-subfilters .grp{flex:1 1 44%;min-width:0}

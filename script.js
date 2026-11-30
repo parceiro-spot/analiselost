@@ -69,6 +69,7 @@ let routeHistMonth='';
 let routeHistCollapsed=false;
 let importsHistMonth='';
 let pendingImportFiles=[];
+let cancelMainImportRequested=false;
 let importDateManuallySet=false, lostDateManuallySet=false;
 let pendingReturnFile=null;
 let pendingDriverFile=null;
@@ -1068,8 +1069,19 @@ function renderMainImportBatchSummary(files){
   if(!files.length){box.style.display='none';box.innerHTML='';return;}
   const items=describeMainImportBatch(files),shown=items.slice(0,20);
   box.style.display='block';
-  box.innerHTML='<strong>'+fmtInt(items.length)+' arquivo(s) selecionado(s)</strong><ol style="margin:6px 0 0;padding-left:20px;">'+shown.map(item=>'<li><b>'+item.importDate.split('-').reverse().join('/')+' · '+escHtml(item.fileTime||'horário não identificado')+' · '+escHtml(item.turno)+'</b> — '+escHtml(item.file.name)+'</li>').join('')+(items.length>20?'<li>… mais '+fmtInt(items.length-20)+' arquivo(s)</li>':'')+'</ol><div style="margin-top:7px;">Ao confirmar, cada arquivo substitui a versão importada do mesmo dia e turno. Manhã e Tarde são mantidas separadamente.</div>';
+  box.innerHTML='<strong>'+fmtInt(items.length)+' arquivo(s) selecionado(s)</strong><ol style="margin:6px 0 0;padding-left:20px;">'+shown.map(item=>'<li><b>'+item.importDate.split('-').reverse().join('/')+' · '+escHtml(item.fileTime||'horário não identificado')+' · '+escHtml(item.turno)+'</b> — '+escHtml(item.file.name)+' <button type="button" class="batch-remove-file" data-main-file-index="'+item.index+'" title="Remover este arquivo da importação" aria-label="Remover '+escHtml(item.file.name)+'">×</button></li>').join('')+(items.length>20?'<li>… mais '+fmtInt(items.length-20)+' arquivo(s) — use Esc para cancelar tudo</li>':'')+'</ol><div style="margin-top:7px;">Ao confirmar, cada arquivo substitui a versão importada do mesmo dia e turno. Manhã e Tarde são mantidas separadamente. Pressione <b>Esc</b> para cancelar a seleção.</div>';
 }
+document.getElementById('mainImportBatchSummary')?.addEventListener('click',function(e){
+  const remove=e.target.closest('[data-main-file-index]'); if(!remove||cancelMainImportRequested)return;
+  const index=Number(remove.dataset.mainFileIndex); if(!Number.isInteger(index))return;
+  pendingImportFiles=pendingImportFiles.filter((_,i)=>i!==index); renderMainImportBatchSummary(pendingImportFiles);
+  const btn=document.getElementById('btnConfirmImport'); if(btn){btn.disabled=!pendingImportFiles.length;btn.textContent=pendingImportFiles.length>1?'Importar '+pendingImportFiles.length:'OK';}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape')return;
+  if(document.body.classList.contains('is-importing')){cancelMainImportRequested=true;setMainImportProgress('Cancelando após o arquivo atual…',true);return;}
+  if(pendingImportFiles.length){pendingImportFiles=[];renderMainImportBatchSummary([]);const btn=document.getElementById('btnConfirmImport');if(btn){btn.disabled=true;btn.textContent='OK';}setMainImportProgress('',false);}
+});
 function setMainImportProgress(message,active){
   const box=document.getElementById('mainImportProgress'); if(!box)return;
   box.hidden=!active; box.textContent=active?'⏳ '+message:'';
@@ -1151,24 +1163,26 @@ document.getElementById('fileInput').addEventListener('change', function(e){
   e.target.value='';
 });
 document.getElementById('btnConfirmImport').addEventListener('click',async function(){
-  if(!pendingImportFiles.length)return;const files=pendingImportFiles.slice(),items=describeMainImportBatch(files);this.disabled=true;let imported=0,replaced=0;const errors=[];
+  if(!pendingImportFiles.length)return;const files=pendingImportFiles.slice(),items=describeMainImportBatch(files);this.disabled=true;let imported=0,replaced=0,cancelled=false;const errors=[];cancelMainImportRequested=false;
   setMainImportProgress('Lendo a planilha de REPORT LOST / Pacote em Rota…',true);
   ROUTE_SAVE_DEFERRED=true; ROUTE_SAVE_DIRTY=false; ROUTE_SAVE_CREATED_FALLBACK=false;
   try{
     for(let i=0;i<items.length;i++){
+      if(cancelMainImportRequested){cancelled=true;break;}
       const item=items[i];this.textContent='Lendo '+(i+1)+'/'+items.length+'…';
       setMainImportProgress('Processando '+(i+1)+' de '+items.length+': '+item.file.name,true);
       await new Promise(r=>setTimeout(r,i%5===4?60:10)); /* deixa o "Lendo…" aparecer e a página respirar */
+      if(cancelMainImportRequested){cancelled=true;break;}
       try{const entries=await readMainImportFile(item.file);const result=finishImportMain(entries,item.file.name,item.importDate,item.turno,item.fileTime,'lost');if(entries.__routeRows?.length)saveLostRouteImport(entries.__routeRows,item.file,item.importDate,item.turno);imported++;if(result.replaced)replaced++;}
       catch(err){console.error('Erro ao importar '+item.file.name,err);errors.push(item.file.name+': '+(err.message||'erro de leitura'));}
     }
     flushDeferredRouteSave();
     if(imported){setMainImportProgress('Atualizando o Análise Lost e a distribuição SVC/XPT…',true);const latest=IMPORTS.slice().sort((a,b)=>compareMainImports(b,a))[0];selectedImportId=latest?.id||null;saveSelectedImport();persistImports();rebuildStateData();document.getElementById('emptyState').style.display='none';currentTab='TODOS';currentBaseFilter='TODAS';topBasesMode='TODOS';document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.state==='TODOS'));updateImportUI();renderAll();}
   }finally{
-    ROUTE_SAVE_DEFERRED=false;setMainImportProgress('',false);importDateManuallySet=false;pendingImportFiles=[];renderMainImportBatchSummary([]);this.disabled=true;this.textContent='OK';
+    ROUTE_SAVE_DEFERRED=false;setMainImportProgress('',false);importDateManuallySet=false;pendingImportFiles=[];cancelMainImportRequested=false;renderMainImportBatchSummary([]);this.disabled=true;this.textContent='OK';
   }
   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0))); /* mostra a tela atualizada antes do aviso */
-  const resultText=imported+' arquivo(s) importado(s)'+(replaced?' · '+replaced+' importação(ões) anterior(es) substituída(s)':'')+'.';
+  const resultText=(cancelled?'Importação cancelada. ':'')+imported+' arquivo(s) importado(s)'+(replaced?' · '+replaced+' importação(ões) anterior(es) substituída(s)':'')+'.';
   alert(resultText+(errors.length?'\n\nNão foi possível importar:\n'+errors.join('\n'):'') );
 });
 document.getElementById('fileInputReturn').addEventListener('change', function(e){
