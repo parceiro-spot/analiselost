@@ -90,6 +90,10 @@ No REPORT LOST, se `Centro de destino` começar com `E` (por exemplo `EMG40`, `E
 
 Cada linha do **Valor Revertido** tem o botão **Ocultar** (a base sai da tabela, dos totais e do print). Acima da tabela aparece **Mostrar bases ocultas (N)** com a lista e os botões **Mostrar novamente** / **Mostrar todas**. O mesmo painel aparece no topo de **Ofensores por Regional**. As bases ocultas ficam salvas no navegador (separadas para cada aba).
 
+## Formatação dos valores no Análise LOST
+
+Os valores agora são normalizados antes da exibição, aceitando números e textos no padrão brasileiro, como `104.127,40`, inclusive quando recuperados do armazenamento local. Nos cartões e rankings de bases, totais grandes aparecem de forma compacta, por exemplo **R$ 107,5k** (ou **R$ 108k** quando o valor arredondado for esse); tooltips, detalhes, tabelas e exportações continuam mostrando o valor completo em reais.
+
 ## Importação da planilha LOST
 
 O nome do arquivo reconhece data e turno automaticamente, por exemplo `report_lost_on_route_472463006_19.11.2026-manhã.csv` (também `19_11_2026`, `19-11-2026`, `2026-11-19`, e `manhã`/`manha`/`tarde`). Se a data for escolhida manualmente, ela tem prioridade. A leitura foi acelerada: antes cada linha varria todas as planilhas já importadas; agora usa um índice único, e a gravação acontece uma vez no fim.

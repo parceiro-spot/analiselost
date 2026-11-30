@@ -77,7 +77,7 @@ let chartAnaliseDia=null, chartAnaliseRegional=null, chartAnaliseOfensoras=null;
 let revStatusFilter='TODOS';
 let revViewMode='valor';
 let motoristaSelecionado=''; let motoristaFaixaFiltro='3PLUS';
-const chartValueLabels={id:'chartValueLabels',afterDatasetsDraw(chart){const ctx=chart.ctx;const horizontal=chart.options.indexAxis==='y';ctx.save();ctx.font='700 10px Arial';ctx.fillStyle=cssColor('--text-primary','#f5f5f5');ctx.textBaseline='middle';chart.data.datasets.forEach((dataset,di)=>{const meta=chart.getDatasetMeta(di);meta.data.forEach((bar,i)=>{const value=dataset.data[i];if(value==null)return;const pos=bar.tooltipPosition();if(horizontal){ctx.textAlign='left';ctx.fillText(fmtBRL(value),Math.max(pos.x,bar.base)+7,pos.y);}else{ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(fmtBRL(value),pos.x,pos.y-6);}});});ctx.restore();}};
+const chartValueLabels={id:'chartValueLabels',afterDatasetsDraw(chart){const ctx=chart.ctx;const horizontal=chart.options.indexAxis==='y';ctx.save();ctx.font='700 10px Arial';ctx.fillStyle=cssColor('--text-primary','#f5f5f5');ctx.textBaseline='middle';chart.data.datasets.forEach((dataset,di)=>{const meta=chart.getDatasetMeta(di);meta.data.forEach((bar,i)=>{const value=dataset.data[i];if(value==null)return;const pos=bar.tooltipPosition();if(horizontal){ctx.textAlign='left';ctx.fillText(fmtBRLCompact(value),Math.max(pos.x,bar.base)+7,pos.y);}else{ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(fmtBRLCompact(value),pos.x,pos.y-6);}});});ctx.restore();}};
 
 /* ===== UTILITÁRIOS ===== */
 function norm(v){ return v==null?'':String(v).trim().toUpperCase(); }
@@ -91,8 +91,13 @@ function parseBRNumber(v){
   else if(/^[-+]?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
   const n=Number(s); return Number.isFinite(n)?n:0;
 }
-function fmtBRL(v){ return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
-function fmtInt(v){ return (v||0).toLocaleString('pt-BR'); }
+/* Valores podem vir como número, texto brasileiro ("104.127,40") ou texto
+   serializado no localStorage. Sempre normalize antes de formatar para não
+   exibir centavos/escala incorretos no ranking de bases. */
+function numericValue(v){ return typeof v==='number' ? (Number.isFinite(v)?v:0) : parseBRNumber(v); }
+function fmtBRL(v){ return numericValue(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function fmtBRLCompact(v){ const n=numericValue(v), abs=Math.abs(n), sign=n<0?'-':''; if(abs>=1000000) return sign+'R$ '+(abs/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi'; if(abs>=1000) return sign+'R$ '+(abs/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k'; return fmtBRL(n); }
+function fmtInt(v){ return numericValue(v).toLocaleString('pt-BR'); }
 function fmtDateShort(d){ return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}); }
 function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 const THEME_LABELS={dark:'Escuro original',light:'Branco com verde'};
@@ -2269,7 +2274,7 @@ function renderHiddenOffendersPanel(data){
   const hidden=Array.from(offendersHiddenBases).sort().map(k=>({base:k,...(info.get(k)||{})}));
   if(!hidden.length) return '';
   const open=offendersHiddenPanelOpen;
-  return `<section class="offender-hidden-panel"><div class="hidden-panel-head"><button type="button" class="offender-hidden-toggle" data-toggle-offender-hidden aria-expanded="${String(open)}">Mostrar bases ocultas (${fmtInt(hidden.length)}) · ${open?'recolher lista':'ver lista'}</button><button type="button" class="offender-restore-btn" data-restore-all-offenders>Mostrar todas</button></div><div class="offender-hidden-list" style="display:${open?'flex':'none'}">${hidden.map(b=>`<div class="offender-hidden-row"><strong>${escHtml(b.base)}</strong><span>${b.regional?escHtml(REGIONAL_LABELS[b.regional]||b.regional):'fora da planilha atual'}</span><span>${b.valor===undefined?'—':fmtBRL(b.valor)}</span><button type="button" class="offender-restore-btn" data-restore-offender="${escHtml(b.base)}">Mostrar novamente</button></div>`).join('')}</div></section>`;
+  return `<section class="offender-hidden-panel"><div class="hidden-panel-head"><button type="button" class="offender-hidden-toggle" data-toggle-offender-hidden aria-expanded="${String(open)}">Mostrar bases ocultas (${fmtInt(hidden.length)}) · ${open?'recolher lista':'ver lista'}</button><button type="button" class="offender-restore-btn" data-restore-all-offenders>Mostrar todas</button></div><div class="offender-hidden-list" style="display:${open?'flex':'none'}">${hidden.map(b=>`<div class="offender-hidden-row"><strong>${escHtml(b.base)}</strong><span>${b.regional?escHtml(REGIONAL_LABELS[b.regional]||b.regional):'fora da planilha atual'}</span><span>${b.valor===undefined?'—':fmtBRLCompact(b.valor)}</span><button type="button" class="offender-restore-btn" data-restore-offender="${escHtml(b.base)}">Mostrar novamente</button></div>`).join('')}</div></section>`;
 }
 function offenderWeekEndDate(start){ const today=todayStr(); return start===weekMondayOf(today)?today:isoShift(start,6); }
 function renderConfirmedOffenders(){
@@ -2280,7 +2285,7 @@ function renderConfirmedOffenders(){
   panel.hidden=false;
   const selectedKey=offenderBaseKey(selectedOffenderAnalysisBase);
   const currentValues=new Map(); computeOffendersData().forEach(reg=>reg.bases.forEach(base=>currentValues.set(offenderBaseKey(base.base),base.valor)));
-  basesEl.innerHTML=offendersConfirmedBases.map(base=>{const value=currentValues.get(offenderBaseKey(base)),band=value===undefined?null:offenderValueBand(value);return `<button type="button" class="offender-confirmed-chip ${band?'band-'+band.key:''} ${selectedKey===offenderBaseKey(base)?'active':''}" data-offender-analysis-base="${escHtml(base)}"><b>${escHtml(base)}</b><span>${value===undefined?'Sem valor atual':fmtBRL(value)}</span></button>`;}).join('');
+  basesEl.innerHTML=offendersConfirmedBases.map(base=>{const value=currentValues.get(offenderBaseKey(base)),band=value===undefined?null:offenderValueBand(value);return `<button type="button" class="offender-confirmed-chip ${band?'band-'+band.key:''} ${selectedKey===offenderBaseKey(base)?'active':''}" data-offender-analysis-base="${escHtml(base)}"><b>${escHtml(base)}</b><span>${value===undefined?'Sem valor atual':fmtBRLCompact(value)}</span></button>`;}).join('');
   if(!selectedKey){detail.hidden=true;detail.innerHTML='';return;}
   const dates=availableImportDates();
   const weeks=Array.from(new Set(dates.map(weekMondayOf))).sort();
@@ -2334,7 +2339,7 @@ function renderOffenders(){
     const regTotal=visible.reduce((a,b)=>a+b.valor,0);
     const regPac=visible.reduce((a,b)=>a+b.entries.length,0);
     const body='<div class="offender-base-list">'+visible.map(b=>{
-      return `<div class="offender-base-row"><div class="offender-base-head" data-open-base="${escHtml(b.base)}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Abrir detalhes da base ${escHtml(b.base)}"><svg class="ico offender-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg><span class="offender-base-code">${escHtml(b.base)}</span><span class="offender-base-valor">${fmtBRL(b.valor)}</span><span class="offender-base-pacotes">${fmtInt(b.entries.length)} pacote(s)</span></div><button type="button" class="offender-hide-btn" data-hide-offender="${escHtml(b.base)}" aria-label="Ocultar base ${escHtml(b.base)}">Ocultar</button></div>`;
+      return `<div class="offender-base-row"><div class="offender-base-head" data-open-base="${escHtml(b.base)}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Abrir detalhes da base ${escHtml(b.base)}"><svg class="ico offender-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg><span class="offender-base-code">${escHtml(b.base)}</span><span class="offender-base-valor">${fmtBRLCompact(b.valor)}</span><span class="offender-base-pacotes">${fmtInt(b.entries.length)} pacote(s)</span></div><button type="button" class="offender-hide-btn" data-hide-offender="${escHtml(b.base)}" aria-label="Ocultar base ${escHtml(b.base)}">Ocultar</button></div>`;
     }).join('')+'</div>';
     html+=`<div class="offender-card" style="border-left-color:${color};">
       <div class="offender-card-head" data-regional-toggle="${escHtml(reg.regional)}" role="button" tabindex="0" aria-expanded="${String(!isCollapsed)}" aria-label="Expandir ou recolher regional ${escHtml(REGIONAL_LABELS[reg.regional]||reg.regional)}">
@@ -3009,7 +3014,7 @@ function renderRegionalPage(){
     if(!bases.length){
       html+=`<div class="history-empty" style="grid-column:1/-1;padding:30px 0;">Nenhum pacote com ${escHtml(BUCKET_LABELS[regionalBaseBucket].toLowerCase())} nesta regional.</div>`;
     } else {
-      bases.forEach(b=>{ const baseRegional=regionalFromBasePrefix(b.base)||r; const nivel=b.valor>=20000?'red':b.valor>=10000?'orange':b.valor>=1000?'yellow':'blue'; const justBase=justifiedCount(b.entries); html+=`<div class="base-card offender-${nivel}" data-base="${escHtml(b.base)}"><div class="base-card-head"><div><div class="bname">${baseInfoLabel(b.base)}</div><div class="breg">${escHtml(REGIONAL_LABELS[baseRegional]||baseRegional||'Regional não identificada')}</div></div><div><div class="bval">${fmtBRL(b.valor)}</div><div class="bpac">${fmtInt(b.entries.length)} pacote(s)</div>${regMetaLine(metaBL,bs=>bs===b.base)}</div></div><div class="bbar"><div class="bbar-fill" style="width:${Math.max(4,(b.valor/max)*100)}%"></div></div><div class="base-justified">Justificados: <strong>${fmtInt(justBase)} / ${fmtInt(b.entries.length)}</strong> (${percentLabel(justBase,b.entries.length)})</div></div>`; });
+      bases.forEach(b=>{ const baseRegional=regionalFromBasePrefix(b.base)||r; const nivel=b.valor>=20000?'red':b.valor>=10000?'orange':b.valor>=1000?'yellow':'blue'; const justBase=justifiedCount(b.entries); html+=`<div class="base-card offender-${nivel}" data-base="${escHtml(b.base)}"><div class="base-card-head"><div><div class="bname">${baseInfoLabel(b.base)}</div><div class="breg">${escHtml(REGIONAL_LABELS[baseRegional]||baseRegional||'Regional não identificada')}</div></div><div><div class="bval" title="${escHtml(fmtBRL(b.valor))}">${fmtBRLCompact(b.valor)}</div><div class="bpac">${fmtInt(b.entries.length)} pacote(s)</div>${regMetaLine(metaBL,bs=>bs===b.base)}</div></div><div class="bbar"><div class="bbar-fill" style="width:${Math.max(4,(b.valor/max)*100)}%"></div></div><div class="base-justified">Justificados: <strong>${fmtInt(justBase)} / ${fmtInt(b.entries.length)}</strong> (${percentLabel(justBase,b.entries.length)})</div></div>`; });
     }
     html+='</div>';
     content.innerHTML=html;
