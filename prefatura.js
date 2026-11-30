@@ -32,7 +32,9 @@
     driverDetail: null,
     compLost: [],
     compRows: [],
-    compMonths: []
+    compMonths: [],
+    compSignature: '',
+    compVisibleLimit: 500
   };
   var charts = {};
 
@@ -1396,14 +1398,23 @@
     state.compRows = Array.from(by.values()).map(function (g) { g.month = g.pfMonth || g.lostMonth || ''; g.diff = g.pf - g.lost; g.status = g.pf > 0 && g.lost > 0 ? 'AMBOS' : (g.lost > 0 ? 'LOST' : 'PF'); return g; });
     state.compMonths = Array.from(new Set(state.compRows.map(function (g) { return g.month; }).filter(Boolean))).sort();
   }
+  function comparisonSignature() {
+    var pf = state.imports.map(function (i) { return i.id + ':' + (i.importedAt || '') + ':' + (i.rows || []).length; }).join('|');
+    var lost = state.compLost.map(function (i) { return (i.id || i.fileName || '') + ':' + (i.savedAt || '') + ':' + (i.importDate || '') + ':' + ((i.entries || []).length); }).join('|');
+    return pf + '//' + lost;
+  }
   function comparisonFiltered() { var from = $('pfCompFrom').value, to = $('pfCompTo').value, status = $('pfCompStatus').value, search = normKey($('pfCompSearch').value), months = state.compMonths, i0 = from ? months.indexOf(from) : 0, i1 = to ? months.indexOf(to) : months.length - 1; if (i0 < 0) i0 = 0; if (i1 < 0) i1 = months.length - 1; if (i1 < i0) { var t = i0; i0 = i1; i1 = t; } return state.compRows.filter(function (g) { var mi = months.indexOf(g.month); return (!months.length || (mi >= i0 && mi <= i1)) && (status === 'TODOS' || g.status === status) && (!search || normKey(g.key + ' ' + g.base + ' ' + g.driver).indexOf(search) >= 0); }); }
   function renderComparacao() {
     var months = state.compMonths, opts = '<option value="">Todos</option>' + months.map(function (m) { return '<option value="' + m + '">' + compMonthLabel(m) + '</option>'; }).join(''), oldFrom = $('pfCompFrom').value, oldTo = $('pfCompTo').value; $('pfCompFrom').innerHTML = opts; $('pfCompTo').innerHTML = opts; $('pfCompFrom').value = oldFrom; $('pfCompTo').value = oldTo;
     var list = comparisonFiltered(); if (!list.length) { $('pfCompDataSource').textContent = state.compLost.length ? 'Nenhum pacote no filtro' : 'Nenhuma planilha LOST encontrada'; } else $('pfCompDataSource').textContent = fmtInt(state.compLost.length) + ' planilha(s) LOST · ' + fmtInt(list.length) + ' pacote(s)';
     var pf = list.reduce(function (a, g) { return a + g.pf; }, 0), lost = list.reduce(function (a, g) { return a + g.lost; }, 0), both = list.filter(function (g) { return g.status === 'AMBOS'; }); $('pfCompPf').textContent = fmtBRL(pf); $('pfCompLost').textContent = fmtBRL(lost); $('pfCompBoth').textContent = fmtBRL(both.reduce(function (a, g) { return a + Math.min(g.pf, g.lost); }, 0)); $('pfCompOnlyLost').textContent = fmtBRL(list.filter(function (g) { return g.status === 'LOST'; }).reduce(function (a, g) { return a + g.lost; }, 0)); $('pfCompDiff').textContent = fmtBRL(pf - lost); $('pfCompCount').textContent = fmtInt(list.length);
     var byMonth = new Map(); list.forEach(function (g) { var x = byMonth.get(g.month) || { pf: 0, lost: 0, both: 0, onlyLost: 0 }; x.pf += g.pf; x.lost += g.lost; if (g.status === 'AMBOS') x.both++; if (g.status === 'LOST') x.onlyLost++; byMonth.set(g.month, x); }); var mkeys = Array.from(byMonth.keys()).sort();
+    $('pfCompNarrative').innerHTML = mkeys.length ? mkeys.map(function (m) { var x = byMonth.get(m), diff = x.pf - x.lost, pct = x.lost ? (diff / x.lost) * 100 : null, cls = diff > 0.005 ? 'above' : (diff < -0.005 ? 'below' : 'equal'), pctText = pct == null ? 'percentual indisponível (LOST igual a R$ 0,00)' : (pct > 0 ? '+' : '') + fmtPct(pct) + ' referente ao LOST', phrase = diff < -0.005 ? 'A Pré Fatura ficou ' + fmtBRL(Math.abs(diff)) + ' abaixo do LOST (' + pctText + ').' : diff > 0.005 ? 'A Pré Fatura ficou ' + fmtBRL(diff) + ' acima do LOST (' + pctText + ').' : 'A Pré Fatura ficou igual ao LOST neste mês.'; return '<div class="pf-comp-monthline ' + cls + '"><div class="month">' + esc(compMonthLabel(m)) + '</div><div class="metric"><small>Valor Pré Fatura ' + esc(compMonthLabel(m)) + '</small><strong>' + fmtBRL(x.pf) + '</strong></div><div class="metric"><small>Valor LOST ' + esc(compMonthLabel(m)) + '</small><strong>' + fmtBRL(x.lost) + '</strong></div><div class="metric difference"><small>Diferença Pré - LOST</small><strong>' + fmtBRL(diff) + (pct == null ? '' : ' · ' + (pct > 0 ? '+' : '') + fmtPct(pct)) + '</strong></div><div class="narrative">' + phrase + '</div></div>'; }).join('') : 'Importe as planilhas para visualizar a comparação por mês.';
     $('pfCompMonthBody').innerHTML = mkeys.map(function (m) { var x = byMonth.get(m); return '<tr><td><strong>' + compMonthLabel(m) + '</strong></td><td class="num valor">' + fmtBRL(x.pf) + '</td><td class="num valor">' + fmtBRL(x.lost) + '</td><td class="num valor">' + fmtBRL(x.pf - x.lost) + '</td><td class="num">' + fmtInt(x.both) + '</td><td class="num">' + fmtInt(x.onlyLost) + '</td></tr>'; }).join('') || '<tr class="pf-empty-row"><td colspan="6">Nenhum pacote no filtro.</td></tr>';
-    $('pfCompRows').innerHTML = list.slice().sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); }).map(function (g) { return '<tr><td><strong>' + esc(g.key) + '</strong></td><td>' + esc(compMonthLabel(g.month)) + '</td><td>' + esc(g.regional) + '</td><td>' + esc(g.base) + '</td><td>' + esc(g.driver) + '</td><td class="num valor">' + fmtBRL(g.pf) + '</td><td class="num valor">' + fmtBRL(g.lost) + '</td><td class="num valor">' + fmtBRL(g.diff) + '</td><td>' + (g.status === 'AMBOS' ? 'Nos dois' : g.status === 'LOST' ? 'Somente LOST' : 'Somente Pré Fatura') + '</td><td><a href="https://envios.adminml.com/logistics/package-management/package/' + encodeURIComponent(g.key) + '" target="_blank" rel="noopener">Abrir</a></td></tr>'; }).join('') || '<tr class="pf-empty-row"><td colspan="10">Nenhum pacote no filtro.</td></tr>';
+    var displayRows = list.slice().sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); }), hiddenCount = Math.max(0, displayRows.length - state.compVisibleLimit);
+    displayRows = displayRows.slice(0, state.compVisibleLimit);
+    $('pfCompRows').innerHTML = displayRows.map(function (g) { return '<tr><td><strong>' + esc(g.key) + '</strong></td><td>' + esc(compMonthLabel(g.month)) + '</td><td>' + esc(g.regional) + '</td><td>' + esc(g.base) + '</td><td>' + esc(g.driver) + '</td><td class="num valor">' + fmtBRL(g.pf) + '</td><td class="num valor">' + fmtBRL(g.lost) + '</td><td class="num valor">' + fmtBRL(g.diff) + '</td><td>' + (g.status === 'AMBOS' ? 'Nos dois' : g.status === 'LOST' ? 'Somente LOST' : 'Somente Pré Fatura') + '</td><td><a href="https://envios.adminml.com/logistics/package-management/package/' + encodeURIComponent(g.key) + '" target="_blank" rel="noopener">Abrir</a></td></tr>'; }).join('') || '<tr class="pf-empty-row"><td colspan="10">Nenhum pacote no filtro.</td></tr>';
+    if (hiddenCount) $('pfCompRows').insertAdjacentHTML('beforeend', '<tr class="pf-empty-row"><td colspan="10">Exibindo os 500 maiores desvios. Os ' + fmtInt(hiddenCount) + ' demais pacotes continuam disponíveis no Excel.</td></tr>');
     drawChart('pfCompMonthChart', { type: 'bar', data: { labels: mkeys.map(compMonthLabel), datasets: [{ label: 'Pré Fatura', data: mkeys.map(function (m) { return byMonth.get(m).pf; }), backgroundColor: '#8dc63f' }, { label: 'LOST', data: mkeys.map(function (m) { return byMonth.get(m).lost; }), backgroundColor: '#ff5252' }] }, options: { scales: { y: { ticks: { callback: function (v) { return fmtShortBRL(v); } } } } } });
   }
   function exportComparisonWorkbook() {
@@ -1414,7 +1425,7 @@
     function sheet(name, rows, widths) { var ws = XLSX.utils.aoa_to_sheet(rows); if (rows.length) { ws['!autofilter'] = { ref: 'A1:' + XLSX.utils.encode_cell({ r: rows.length - 1, c: rows[0].length - 1 }) }; ws['!freeze'] = { xSplit: 0, ySplit: 1 }; ws['!cols'] = (widths || rows[0].map(function () { return 18; })).map(function (w) { return { wch: w }; }); for (var c = 0; c < rows[0].length; c++) { var cell = ws[XLSX.utils.encode_cell({ r: 0, c: c })]; if (cell) cell.s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '1E5631' } }, alignment: { horizontal: 'center' } }; } } XLSX.utils.book_append_sheet(wb, ws, name); }
     sheet('Resumo', [['REVIEW LOST X PRÉ FATURA'], ['Período analisado', (state.compMonths[0] || '') + ' até ' + (state.compMonths[state.compMonths.length - 1] || '')], [], ['Indicador', 'Valor'], ['Total Pré Fatura', pf], ['Total LOST', lost], ['Diferença Pré - LOST', pf - lost], ['Pacotes conferidos', list.length], ['Nos dois', list.filter(function (g) { return g.status === 'AMBOS'; }).length], ['Somente LOST', list.filter(function (g) { return g.status === 'LOST'; }).length], ['Somente Pré Fatura', list.filter(function (g) { return g.status === 'PF'; }).length]], [28, 24]);
     var byMonth = new Map(); list.forEach(function (g) { var x = byMonth.get(g.month) || { pf: 0, lost: 0, both: 0, onlyLost: 0, onlyPf: 0 }; x.pf += g.pf; x.lost += g.lost; if (g.status === 'AMBOS') x.both++; else if (g.status === 'LOST') x.onlyLost++; else x.onlyPf++; byMonth.set(g.month, x); });
-    sheet('Mensal', [['Mês', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes nos dois', 'Somente LOST', 'Somente Pré Fatura']].concat(Array.from(byMonth.keys()).sort().map(function (m) { var x = byMonth.get(m); return [compMonthLabel(m), x.pf, x.lost, x.pf - x.lost, x.both, x.onlyLost, x.onlyPf]; })), [16, 20, 20, 20, 18, 16, 20]);
+    sheet('Mensal', [['Mês', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Diferença (%) referente ao LOST', 'Pacotes nos dois', 'Somente LOST', 'Somente Pré Fatura']].concat(Array.from(byMonth.keys()).sort().map(function (m) { var x = byMonth.get(m), d = x.pf - x.lost; return [compMonthLabel(m), x.pf, x.lost, d, x.lost ? (d / x.lost) * 100 : null, x.both, x.onlyLost, x.onlyPf]; })), [16, 20, 20, 20, 28, 18, 16, 20]);
     var byQ = new Map(); list.forEach(function (g) { var q = g.pfQ || (g.month ? g.month + ' · período' : 'Sem quinzena'); var x = byQ.get(q) || { pf: 0, lost: 0, count: 0 }; x.pf += g.pf; x.lost += g.lost; x.count++; byQ.set(q, x); });
     sheet('Por Quinzena', [['Quinzena / período', 'Pré Fatura (R$)', 'LOST (R$)', 'Diferença (R$)', 'Pacotes']].concat(Array.from(byQ.keys()).sort().map(function (q) { var x = byQ.get(q); return [qLabel(q) !== q ? qLabel(q) : q, x.pf, x.lost, x.pf - x.lost, x.count]; })), [25, 20, 20, 20, 14]);
     function grouped(field) { var map = new Map(); list.forEach(function (g) { var k = g[field] || 'SEM INFORMACAO', x = map.get(k) || { pf: 0, lost: 0, count: 0 }; x.pf += g.pf; x.lost += g.lost; x.count++; map.set(k, x); }); return Array.from(map.keys()).sort(function (a, b) { return map.get(b).pf - map.get(a).pf; }).map(function (k) { var x = map.get(k); return [k, x.pf, x.lost, x.pf - x.lost, x.count]; }); }
@@ -1428,7 +1439,10 @@
   /* --------------------------------------------------------------- render */
   function renderAll() {
     var hasData = state.entries.length > 0;
-    prepareComparison();
+    if (state.page === 'comparacao') {
+      var sig = comparisonSignature();
+      if (sig !== state.compSignature) { prepareComparison(); state.compSignature = sig; }
+    }
     $('pfEmpty').hidden = hasData || state.page === 'importar';
     $('pfFilters').style.display = state.page === 'importar' ? 'none' : '';
     renderFilterOptions();
@@ -1572,7 +1586,8 @@
     $('pfTempoAcumulado').addEventListener('change', function () { state.tempoAcumulado = this.checked; renderTempo(); });
 
     ['pfCompFrom', 'pfCompTo', 'pfCompStatus'].forEach(function (id) { $(id).addEventListener('change', renderComparacao); });
-    $('pfCompSearch').addEventListener('input', renderComparacao);
+    var compSearchTimer = null;
+    $('pfCompSearch').addEventListener('input', function () { clearTimeout(compSearchTimer); compSearchTimer = setTimeout(renderComparacao, 220); });
     $('pfCompRefresh').addEventListener('click', function () { loadLostForComparison().then(function (list) { state.compLost = list; prepareComparison(); renderComparacao(); }); });
     $('pfCompPrint').addEventListener('click', function () { captureElement($('page-comparacao'), 'review-lost-pre-fatura'); });
     $('pfCompExcel').addEventListener('click', exportComparisonWorkbook);
@@ -1649,7 +1664,6 @@
     await loadStore();
     buildEntries();
     state.compLost = await loadLostForComparison();
-    prepareComparison();
     if (state.keys.length) {
       state.filters.from = state.keys[0];
       state.filters.to = state.keys[state.keys.length - 1];

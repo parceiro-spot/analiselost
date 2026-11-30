@@ -46,6 +46,16 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-kpi .val{font-family:var(--font-display);font-weight:900;font-size:clamp(20px,2vw,27px);letter-spacing:-.7px;margin-top:8px;color:var(--text-primary)}
 .pf-comp-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
 .pf-comp-kpis .pf-kpi .val{font-size:clamp(17px,1.7vw,24px)}
+.pf-comp-highlight{margin-bottom:20px;padding:18px 20px}
+.pf-comp-highlight-body{display:grid;gap:10px;margin-top:14px}
+.pf-comp-monthline{display:grid;grid-template-columns:minmax(90px,.7fr) repeat(3,minmax(150px,1fr)) minmax(220px,1.7fr);align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-inset);font-size:12px}
+.pf-comp-monthline .month{font-family:var(--font-display);font-weight:900;color:var(--text-primary);font-size:14px}
+.pf-comp-monthline .metric small{display:block;color:var(--text-muted);font-size:9px;text-transform:uppercase;letter-spacing:.6px;font-weight:800;margin-bottom:3px}
+.pf-comp-monthline .metric strong{font-size:15px;color:var(--text-primary)}
+.pf-comp-monthline .difference strong,.pf-comp-monthline .narrative{color:var(--svc-danger)}
+.pf-comp-monthline.above .difference strong,.pf-comp-monthline.above .narrative{color:var(--spot-green)}
+.pf-comp-monthline.equal .difference strong,.pf-comp-monthline.equal .narrative{color:var(--text-secondary)}
+.pf-comp-monthline .narrative{font-weight:800;line-height:1.4}
 .pf-kpi.main .val{color:var(--spot-green)}
 .pf-kpi-foot{margin-top:6px;font-size:11px;color:var(--text-muted);min-height:14px}
 .pf-delta{margin-top:6px;font-size:11.5px;font-weight:800;min-height:15px;color:var(--text-muted)}
@@ -136,6 +146,9 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
   .pf-chart-grid{grid-template-columns:1fr}
   .pf-import-grid{grid-template-columns:1fr!important}
   .pf-filters .btn-reset,.pf-subfilters .btn-reset{margin-left:0}
+  .pf-comp-monthline{grid-template-columns:1fr 1fr;}
+  .pf-comp-monthline .month{grid-column:1/-1}
+  .pf-comp-monthline .narrative{grid-column:1/-1}
 }
 @media (max-width:640px){
   .pf-kpis{grid-template-columns:1fr 1fr}
