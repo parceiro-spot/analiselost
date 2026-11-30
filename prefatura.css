@@ -53,8 +53,11 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-comp-monthline .metric small{display:block;color:var(--text-muted);font-size:9px;text-transform:uppercase;letter-spacing:.6px;font-weight:800;margin-bottom:3px}
 .pf-comp-monthline .metric strong{font-size:15px;color:var(--text-primary)}
 .pf-comp-monthline .difference strong,.pf-comp-monthline .narrative{color:var(--svc-danger)}
-.pf-comp-monthline.above .difference strong,.pf-comp-monthline.above .narrative{color:var(--spot-green)}
+.pf-comp-monthline.above .difference strong,.pf-comp-monthline.above .narrative{color:var(--svc-danger)}
+.pf-comp-monthline.below .difference strong,.pf-comp-monthline.below .narrative{color:var(--spot-green)}
 .pf-comp-monthline.equal .difference strong,.pf-comp-monthline.equal .narrative{color:var(--text-secondary)}
+.pf-comp-value-high{color:var(--svc-danger)!important;font-weight:900}
+.pf-comp-value-low{color:var(--spot-green)!important;font-weight:900}
 .pf-comp-monthline .narrative{font-weight:800;line-height:1.4}
 .pf-kpi.main .val{color:var(--spot-green)}
 .pf-kpi-foot{margin-top:6px;font-size:11px;color:var(--text-muted);min-height:14px}
