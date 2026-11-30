@@ -69,8 +69,6 @@ let routeHistMonth='';
 let routeHistCollapsed=false;
 let importsHistMonth='';
 let pendingImportFiles=[];
-let pendingLostFormatadoFiles=[];
-let lostFormatadoDateManuallySet=false;
 let importDateManuallySet=false, lostDateManuallySet=false;
 let pendingReturnFile=null;
 let pendingDriverFile=null;
@@ -1059,7 +1057,9 @@ function describeMainImportBatch(files){
   return files.map((file,index)=>{
     const namedDate=extractSingleFileDate(file.name), manualSingleDate=files.length===1&&importDateManuallySet&&inputDate;
     const importDate=manualSingleDate||namedDate||inputDate||todayStr();
-    const fileTime=extractFileTime(file.name), turno=extractFileTurno(file.name)||selectedTurno||'Manhã';
+    /* No lote LOST, o nome do arquivo prevalece: -TARDE indica Tarde;
+       -MANHÃ/-MANHA indica Manhã; sem marcador, o padrão é Manhã. */
+    const fileTime=extractFileTime(file.name), turno=extractFileTurno(file.name)||'Manhã';
     return {file,index,importDate,fileTime,turno};
   }).sort((a,b)=>a.importDate.localeCompare(b.importDate)||(mainImportClockMinutes({fileTime:a.fileTime,turno:a.turno,savedAt:''})-mainImportClockMinutes({fileTime:b.fileTime,turno:b.turno,savedAt:''}))||a.index-b.index);
 }
@@ -1098,14 +1098,14 @@ function rememberWeekBaseline(imp){
 function seedWeekBaselines(){ let changed=false; IMPORTS.forEach(imp=>{ if(rememberWeekBaseline(imp)) changed=true; }); if(changed) persistWeekBaselines(); }
 function dropWeekBaselinesWhere(pred){ let changed=false; Object.keys(WEEK_BASELINES).forEach(k=>{ if(pred(WEEK_BASELINES[k],k)){ delete WEEK_BASELINES[k]; changed=true; } }); if(changed) persistWeekBaselines(); }
 function finishImportMain(entries,fileName,importDate,turno,fileTime,source){
-  if(source==='lost'||source==='lost-formatado') entries=(entries||[]).map(normalizeLostEntryRouting);
+  if(source==='lost') entries=(entries||[]).map(normalizeLostEntryRouting);
   if(!entries||!entries.length)throw new Error('Não encontrei registros dos regionais reconhecidos nesta planilha.');
   /* Antes de substituir qualquer planilha do mesmo dia/turno, guarda a base da meta da semana. */
   seedWeekBaselines();
   rememberWeekBaseline({importDate,turno,fileName,fileTime:fileTime||extractFileTime(fileName)||null,savedAt:new Date().toISOString(),entries,id:''}); persistWeekBaselines();
   /* Quando o LOST real chega depois da promoção, ele substitui a base provisória
      do dia inteiro, mesmo que o turno selecionado seja diferente. */
-  if(source==='lost'||source==='lost-formatado') IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.source==='route-fallback'));
+  if(source==='lost') IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.source==='route-fallback'));
   const matches=IMPORTS.filter(imp=>imp.importDate===importDate&&imp.turno===turno);
   const previous=matches.slice().sort((a,b)=>compareMainImports(b,a))[0]||null;
   IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.turno===turno));
@@ -1143,47 +1143,6 @@ function readMainImportFile(file){
     if(/\.csv$/i.test(file.name))reader.readAsText(file,'UTF-8');else reader.readAsArrayBuffer(file);
   });
 }
-function readFormattedLostFile(file){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onerror=()=>reject(new Error('Falha ao ler '+file.name+'.'));
-    const choose=rows=>{
-      if(!rows||!rows.length) return null;
-      const routeRows=buildLostRoutesFromRawRows(rows);
-      if(!routeRows?.length) return null;
-      const entries=routeRowsAsMainEntries(routeRows);
-      if(entries.length) entries.__routeRows=routeRows;
-      return entries;
-    };
-    try{
-      if(/\.csv$/i.test(file.name)){
-        reader.onload=e=>{try{const text=String(e.target.result||'').replace(/^\uFEFF/,'');const delims=Array.from(new Set([detectDelimiter(text),',',';','\t']));let entries=null;for(const delim of delims){entries=choose(parseDelimitedText(text,delim));if(entries?.length)break;}if(!entries)throw new Error('Não reconheci as colunas BASE, PACOTE, ROTA, MOTORISTA, MOTIVO, DIAS PARADO e VALOR.');resolve(entries);}catch(err){reject(err);}};
-        reader.readAsText(file,'UTF-8');
-      }else{
-        reader.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});let entries=null;const preferred=(wb.SheetNames||[]).slice().sort((a,b)=>(a.toUpperCase()==='RETORNO'?0:1)-(b.toUpperCase()==='RETORNO'?0:1));for(const name of preferred){const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:null,raw:true,cellDates:true});entries=choose(rows);if(entries?.length)break;}if(!entries)throw new Error('Não reconheci uma aba de retorno com as colunas esperadas.');resolve(entries);}catch(err){reject(err);}};
-        reader.readAsArrayBuffer(file);
-      }
-    }catch(err){reject(err);}
-  });
-}
-function describeFormattedLostBatch(files){
-  const inputDate=document.getElementById('lostFormatadoDia')?.value||'', turno=document.getElementById('lostFormatadoTurno')?.value||'Manhã';
-  return files.map((file,index)=>({file,index,importDate:(files.length===1&&lostFormatadoDateManuallySet&&inputDate)||extractSingleFileDate(file.name)||inputDate||todayStr(),turno:extractFileTurno(file.name)||turno,fileTime:extractFileTime(file.name)})).sort((a,b)=>a.importDate.localeCompare(b.importDate)||a.index-b.index);
-}
-function setFormattedLostProgress(message,active){const box=document.getElementById('lostFormatadoProgress');if(!box)return;box.hidden=!active;box.textContent=active?'⏳ '+message:'';document.body.classList.toggle('is-importing',Boolean(active));}
-['input','change'].forEach(evt=>document.getElementById('lostFormatadoDia')?.addEventListener(evt,()=>{lostFormatadoDateManuallySet=true;}));
-document.getElementById('fileInputLostFormatado')?.addEventListener('change',function(e){
-  const files=Array.from(e.target.files||[]);if(!files.length)return;pendingLostFormatadoFiles=files;
-  if(files.length===1){const d=extractSingleFileDate(files[0].name);if(d&&!lostFormatadoDateManuallySet)document.getElementById('lostFormatadoDia').value=d;const t=extractFileTurno(files[0].name);if(t)document.getElementById('lostFormatadoTurno').value=t;}
-  const btn=document.getElementById('btnConfirmLostFormatado');btn.disabled=false;btn.textContent=files.length>1?'Importar '+files.length:'OK';e.target.value='';
-});
-document.getElementById('btnConfirmLostFormatado')?.addEventListener('click',async function(){
-  if(!pendingLostFormatadoFiles.length)return;const items=describeFormattedLostBatch(pendingLostFormatadoFiles.slice());this.disabled=true;let imported=0,replaced=0;const errors=[];setFormattedLostProgress('Lendo a planilha de retorno…',true);
-  try{for(let i=0;i<items.length;i++){const item=items[i];this.textContent='Lendo '+(i+1)+'/'+items.length+'…';setFormattedLostProgress('Processando '+(i+1)+' de '+items.length+': '+item.file.name,true);try{const entries=await readFormattedLostFile(item.file);const result=finishImportMain(entries,item.file.name,item.importDate,item.turno,item.fileTime,'lost-formatado');imported++;if(result.replaced)replaced++;}catch(err){console.error(err);errors.push(item.file.name+': '+(err.message||'erro de leitura'));}}
-    if(imported){setFormattedLostProgress('Atualizando o Análise Lost…',true);const latest=IMPORTS.slice().sort((a,b)=>compareMainImports(b,a))[0];selectedImportId=latest?.id||null;saveSelectedImport();persistImports();rebuildStateData();document.getElementById('emptyState').style.display='none';currentTab='TODOS';currentBaseFilter='TODAS';topBasesMode='TODOS';document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.state==='TODOS'));updateImportUI();renderAll();}
-  }finally{setFormattedLostProgress('',false);pendingLostFormatadoFiles=[];lostFormatadoDateManuallySet=false;this.disabled=true;this.textContent='OK';}
-  alert(imported+' arquivo(s) importado(s)'+(replaced?' · '+replaced+' importação(ões) anterior(es) substituída(s)':'')+'.'+(errors.length?'\n\nNão foi possível importar:\n'+errors.join('\n'):''));
-});
 ['input','change'].forEach(evt=>document.getElementById('impDia').addEventListener(evt,()=>{importDateManuallySet=true;}));
 document.getElementById('fileInput').addEventListener('change', function(e){
   const files=Array.from(e.target.files||[]);if(!files.length)return;pendingImportFiles=files;

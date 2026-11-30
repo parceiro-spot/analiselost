@@ -424,14 +424,14 @@ document.addEventListener('DOMContentLoaded',function(){
   <!-- ===================== CONFIGURAÇÃO ===================== -->
   <div class="page" id="page-configuracao">
     <div class="section-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg> Configuração</div>
-    <div class="config-tabs" id="configTabs"><button type="button" class="config-tab active" data-config-tab="revertido">Valor Revertido</button><button type="button" class="config-tab" data-config-tab="geral">Visão Geral</button><button type="button" class="config-tab" data-config-tab="ofensores">Ofensores por Regional</button><button type="button" class="config-tab" data-config-tab="regional">Regional e Base</button><button type="button" class="config-tab" data-config-tab="rota">Pacotes em Rota</button><button type="button" class="config-tab" data-config-tab="diaria">Visão Diária</button><button type="button" class="config-tab" data-config-tab="analise">Análise</button><button type="button" class="config-tab" data-config-tab="importados">Importados</button></div>
-    <div class="config-panel" id="configRevertidoPanel">
+    <div class="config-tabs" id="configTabs"><button type="button" class="config-tab" data-config-tab="revertido">Valor Revertido</button><button type="button" class="config-tab" data-config-tab="geral">Visão Geral</button><button type="button" class="config-tab" data-config-tab="ofensores">Ofensores por Regional</button><button type="button" class="config-tab" data-config-tab="regional">Regional e Base</button><button type="button" class="config-tab" data-config-tab="rota">Pacotes em Rota</button><button type="button" class="config-tab" data-config-tab="diaria">Visão Diária</button><button type="button" class="config-tab" data-config-tab="analise">Análise</button><button type="button" class="config-tab active" data-config-tab="importados">Importados</button></div>
+    <div class="config-panel" id="configRevertidoPanel" hidden>
       <h3>Configuração do Valor Revertido</h3>
       <p class="filter-help">Edite diariamente a meta semanal e a lista de ofensores da manhã. A lista exibida no Valor Revertido mostra somente as bases que ainda não atingiram a meta.</p>
       <div id="configRevertidoBody"></div>
     </div>
     <div class="config-panel" id="configGeralPanel" hidden><h3>Configurações gerais</h3><p class="filter-help">As configurações das demais abas serão organizadas aqui sem alterar os dados importados.</p></div>
-    <div class="config-panel config-import-panel" id="configImportadosPanel" hidden><h3>Importados</h3><p class="filter-help">Anexe aqui o REPORT LOST, o REPORT DRIVER (opcional) e a planilha de retorno (opcional).</p><div id="configImportadosBody"></div></div>
+    <div class="config-panel config-import-panel" id="configImportadosPanel"><h3>Importados</h3><p class="filter-help">Anexe aqui o REPORT LOST, o REPORT DRIVER (opcional) e a planilha de retorno (opcional).</p><div id="configImportadosBody"></div></div>
   </div>
   <!-- ===================== IMPORTADOS ===================== -->
   <div class="page" id="page-importados">
@@ -439,7 +439,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="import-card">
         <div class="imp-meta-head"><h3>Lost &middot; 1) Pacotes perdidos</h3>
           <div class="imp-meta-box" id="impMetaBox"><span class="imp-meta-lbl">Meta semanal</span><label class="imp-meta-field">%<input id="impMetaInput" type="text" inputmode="decimal" placeholder="Ex.: 5" aria-label="Meta semanal de redução em porcentagem"></label><button type="button" class="import-ok-btn imp-meta-btn" id="impMetaBtn">DEFINIR META SEMANAL</button><button type="button" class="btn-reset imp-meta-clear" id="impMetaClear" title="Remover meta semanal" hidden>Remover</button><span class="imp-meta-status" id="impMetaStatus">Sem meta definida</span></div></div>
-        <div class="hint"><strong>Planilha LOST ou Pacotes em Rota.</strong> Este primeiro importador reconhece automaticamente os dois formatos. A planilha de Pacotes em Rota também pode ser anexada aqui; ela será usada diretamente no Análise Lost. O painel separado de Pacotes em Rota foi incorporado ao Análise Lost. SHP_SHIPMENT_ID, DATA_INSUCESSO, DIAS_PARADO (ou AGING/DAYS), SHP_ITEM_DESC, SHP_LG_DRIVER_ID, SHP_LG_FACILITY_ID (SVC), SHP_LG_INSUCCESS_REASON, SHP_LG_ROUTE_ID e GMV_BRL. Quando a coluna de dias existir, ela será usada diretamente.</div>
+        <div class="hint"><strong>Planilha LOST, Pacotes em Rota ou planilha de retorno.</strong> Este importador principal reconhece automaticamente os formatos REPORT LOST/Pacotes em Rota e também a planilha de retorno com as colunas BASE, TIPO, PACOTE, ROTA, MOTORISTA, MOTIVO, DIAS PARADO e VALOR (R$). A planilha de retorno também alimenta diretamente o Análise Lost, mantendo o mesmo design e as mesmas análises. Quando a coluna de dias existir, ela será usada diretamente.</div>
         <div class="hint" style="margin-top:-8px;"><strong>Importação em lote:</strong> selecione vários arquivos. A data e hora serão lidas do nome (por exemplo, <code>2026-10-04_1543</code> = 04/10 às 15:43, turno Tarde) e a lista será ordenada automaticamente. Um arquivo do mesmo dia e turno substitui a versão anterior; Manhã e Tarde ficam separadas.</div>
         <div class="import-lastbox" id="lastImportRisco" style="display:none;">
           <div class="lbl">Última importação</div>
@@ -453,16 +453,6 @@ document.addEventListener('DOMContentLoaded',function(){
         <div class="import-confirm-line"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2-2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg> Anexar REPORT LOST / Pacote em Rota<input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple></label><button type="button" class="import-ok-btn" id="btnConfirmImport" disabled>OK</button></div>
         <div id="mainImportBatchSummary" style="display:none;margin-top:12px;padding:10px 12px;background:var(--bg-inset);border:1px solid var(--border-color);border-radius:9px;color:var(--text-secondary);font-size:12px;line-height:1.55;"></div>
         <div id="mainImportProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
-      </div>
-      <div class="import-card lost-formatado-card">
-        <h3>Lost &middot; 1B) LOST formatada corretamente</h3>
-        <div class="hint"><strong>Plano alternativo para a planilha de retorno.</strong> Use quando o REPORT LOST não vier no formato esperado. O sistema lê diretamente as colunas <code>BASE</code>, <code>PACOTE</code>, <code>ROTA</code>, <code>MOTORISTA</code>, <code>MOTIVO</code>, <code>DIAS PARADO</code> e <code>VALOR (R$)</code>, mantendo o mesmo design, filtros e análises do Análise LOST.</div>
-        <div class="import-row2">
-          <div class="form-row" style="margin-bottom:0;"><label>Dia do arquivo</label><input type="date" id="lostFormatadoDia"></div>
-          <div class="form-row" style="margin-bottom:0;"><label>Turno</label><select id="lostFormatadoTurno"><option value="Manhã">Manhã</option><option value="Tarde">Tarde</option></select></div>
-        </div>
-        <div class="import-confirm-line"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg> Anexar LOST formatada<input type="file" id="fileInputLostFormatado" accept=".xlsx,.xls,.csv" multiple></label><button type="button" class="import-ok-btn" id="btnConfirmLostFormatado" disabled>OK</button></div>
-        <div id="lostFormatadoProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
       </div>
       <div class="import-card">
         <h3>Lost &middot; 2) Nomes de motoristas (DS)</h3>
