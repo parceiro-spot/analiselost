@@ -48,7 +48,7 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-comp-kpis .pf-kpi .val{font-size:clamp(17px,1.7vw,24px)}
 .pf-comp-highlight{margin-bottom:20px;padding:18px 20px}
 .pf-comp-highlight-body{display:grid;gap:10px;margin-top:14px}
-.pf-comp-monthline{display:grid;grid-template-columns:minmax(90px,.7fr) repeat(3,minmax(150px,1fr)) minmax(220px,1.7fr);align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-inset);font-size:12px}
+.pf-comp-monthline{display:grid;grid-template-columns:minmax(90px,.7fr) repeat(4,minmax(135px,1fr)) minmax(220px,1.7fr);align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-inset);font-size:12px}
 .pf-comp-monthline .month{font-family:var(--font-display);font-weight:900;color:var(--text-primary);font-size:14px}
 .pf-comp-monthline .metric small{display:block;color:var(--text-muted);font-size:9px;text-transform:uppercase;letter-spacing:.6px;font-weight:800;margin-bottom:3px}
 .pf-comp-monthline .metric strong{font-size:15px;color:var(--text-primary)}
