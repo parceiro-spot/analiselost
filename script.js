@@ -69,6 +69,8 @@ let routeHistMonth='';
 let routeHistCollapsed=false;
 let importsHistMonth='';
 let pendingImportFiles=[];
+let pendingLostFormatadoFiles=[];
+let lostFormatadoDateManuallySet=false;
 let importDateManuallySet=false, lostDateManuallySet=false;
 let pendingReturnFile=null;
 let pendingDriverFile=null;
@@ -96,7 +98,9 @@ function parseBRNumber(v){
    exibir centavos/escala incorretos no ranking de bases. */
 function numericValue(v){ return typeof v==='number' ? (Number.isFinite(v)?v:0) : parseBRNumber(v); }
 function fmtBRL(v){ return numericValue(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
-function fmtBRLCompact(v){ const n=numericValue(v), abs=Math.abs(n), sign=n<0?'-':''; if(abs>=1000000) return sign+'R$ '+(abs/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi'; if(abs>=1000) return sign+'R$ '+(abs/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k'; return fmtBRL(n); }
+/* Os valores do dashboard LOST devem permanecer completos, sem abreviações
+   como "k" ou "mi", para conferência direta com a planilha da empresa. */
+function fmtBRLCompact(v){ return fmtBRL(v); }
 function fmtInt(v){ return numericValue(v).toLocaleString('pt-BR'); }
 function fmtDateShort(d){ return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}); }
 function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -121,7 +125,7 @@ function initThemePicker(){
   menu.addEventListener('click',function(e){ const option=e.target.closest('.theme-option'); if(!option) return; applyTheme(option.dataset.theme); menu.classList.remove('show'); button.setAttribute('aria-expanded','false'); });
   document.addEventListener('click',function(e){ if(!picker.contains(e.target)){ menu.classList.remove('show'); button.setAttribute('aria-expanded','false'); } });
 }
-function getDriverName(id){ if(!id) return 'Não identificado'; return DRIVER_MAP[String(id).trim()] || ('Motorista '+id); }
+function getDriverName(id){ if(!id) return 'Não identificado'; const raw=String(id).trim(); if(/[A-Za-zÀ-ÿ]/.test(raw)&&/\s/.test(raw)) return raw; return DRIVER_MAP[raw] || ('Motorista '+raw); }
 function friendlyReason(raw){ const k=norm(raw); if(!k) return 'Não informado'; if(REASON_LABELS[k]) return REASON_LABELS[k]; const words=k.split(/[_\s-]+/).filter(Boolean).map(w=>REASON_WORD_LABELS[w]||w.toLowerCase()); const text=words.join(' ').trim(); return text?text.charAt(0).toUpperCase()+text.slice(1):'Não informado'; }
 function diasParado(date, referencia){
   if(!referencia && date && typeof date==='object' && date.diasPlanilha!==null && date.diasPlanilha!==undefined && Number.isFinite(Number(date.diasPlanilha))) return Math.max(0,Number(date.diasPlanilha));
@@ -442,8 +446,8 @@ function buildLostRoutesFromRawRows(rows){
   const colDriver=first('MOTORISTA','DRIVER','ID_DO_TRANSPORTADOR','ID_DO_MOTORISTA','ID_DO_CARRIER','SHP_LG_DRIVER_ID');
   const colBase=first('BASE','BASE_ATUAL','FACILITY','SHP_LG_FACILITY_ID');
   const colProduto=first('PRODUTO','PRODUCT','ITEM','SHP_ITEM_DESC');
-  const colValor=first('VALOR_DO_PEDIDO','VALOR_DO_PACOTE','VALOR','ORDER_VALUE','GMV_BRL','GMV');
-  const colDias=first('DIAS_DE_ATRASO','DIAS_DE_PARADO','DAYS','AGING');
+  const colValor=first('VALOR_R','VALOR_RS','VALOR_DO_PEDIDO','VALOR_DO_PACOTE','VALOR','ORDER_VALUE','GMV_BRL','GMV');
+  const colDias=first('DIAS_PARADO','DIAS_DE_ATRASO','DIAS_DE_PARADO','DAYS','AGING');
   const colData=first('DATA','DATE','DATA_DE_ENTRADA_NO_LOR','DATA_INSUCESSO');
   const colMotivo=first('MOTIVO','MOTIVO_DA_NAO_ENTREGA','REASON','STATUS');
   const out=[];
@@ -455,7 +459,8 @@ function buildLostRoutesFromRawRows(rows){
     const risk=riskIdx.get(pacote);
     const parsedDias=colDias!==undefined?parsePlanilhaDias(row[colDias]):null;
     const rawMotivo=colMotivo!==undefined?String(row[colMotivo]??'').trim():'';
-    out.push({pacote,origem,destino,tipo:resolved.tipo,base:base||risk?.base||'',rota:colRota!==undefined?normalizePackageKey(row[colRota]):(risk?.rota||''),driverId:colDriver!==undefined?normalizePackageKey(row[colDriver]):(risk?.driverId||''),produto:colProduto!==undefined?String(row[colProduto]||'').trim():(risk?.produto||''),motivo:rawMotivo?friendlyReason(rawMotivo):(risk?.motivo||'Perdido em rota'),date:colData!==undefined?parseDateBR(row[colData]):new Date(),valor:colValor!==undefined?parseBRNumber(row[colValor]):Number(risk?.valor||0),dias:parsedDias??Number(risk?.dias||0),diasPlanilha:parsedDias,riskBase:risk?.base||'',riskDriverId:risk?.driverId||''});
+    const rawDriver=colDriver!==undefined?String(row[colDriver]??'').trim():'';
+    out.push({pacote,origem,destino,tipo:resolved.tipo,base:base||risk?.base||'',rota:colRota!==undefined?normalizePackageKey(row[colRota]):(risk?.rota||''),driverId:rawDriver&&/[A-Za-zÀ-ÿ]/.test(rawDriver)?rawDriver:normalizePackageKey(rawDriver||risk?.driverId||''),produto:colProduto!==undefined?String(row[colProduto]||'').trim():(risk?.produto||''),motivo:rawMotivo?friendlyReason(rawMotivo):(risk?.motivo||'Perdido em rota'),date:colData!==undefined?parseDateBR(row[colData]):new Date(),valor:colValor!==undefined?parseBRNumber(row[colValor]):Number(risk?.valor||0),dias:parsedDias??Number(risk?.dias||0),diasPlanilha:parsedDias,riskBase:risk?.base||'',riskDriverId:risk?.driverId||''});
   }
   return out.length?out:null;
 }
@@ -1093,14 +1098,14 @@ function rememberWeekBaseline(imp){
 function seedWeekBaselines(){ let changed=false; IMPORTS.forEach(imp=>{ if(rememberWeekBaseline(imp)) changed=true; }); if(changed) persistWeekBaselines(); }
 function dropWeekBaselinesWhere(pred){ let changed=false; Object.keys(WEEK_BASELINES).forEach(k=>{ if(pred(WEEK_BASELINES[k],k)){ delete WEEK_BASELINES[k]; changed=true; } }); if(changed) persistWeekBaselines(); }
 function finishImportMain(entries,fileName,importDate,turno,fileTime,source){
-  if(source==='lost') entries=(entries||[]).map(normalizeLostEntryRouting);
+  if(source==='lost'||source==='lost-formatado') entries=(entries||[]).map(normalizeLostEntryRouting);
   if(!entries||!entries.length)throw new Error('Não encontrei registros dos regionais reconhecidos nesta planilha.');
   /* Antes de substituir qualquer planilha do mesmo dia/turno, guarda a base da meta da semana. */
   seedWeekBaselines();
   rememberWeekBaseline({importDate,turno,fileName,fileTime:fileTime||extractFileTime(fileName)||null,savedAt:new Date().toISOString(),entries,id:''}); persistWeekBaselines();
   /* Quando o LOST real chega depois da promoção, ele substitui a base provisória
      do dia inteiro, mesmo que o turno selecionado seja diferente. */
-  if(source==='lost') IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.source==='route-fallback'));
+  if(source==='lost'||source==='lost-formatado') IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.source==='route-fallback'));
   const matches=IMPORTS.filter(imp=>imp.importDate===importDate&&imp.turno===turno);
   const previous=matches.slice().sort((a,b)=>compareMainImports(b,a))[0]||null;
   IMPORTS=IMPORTS.filter(imp=>!(imp.importDate===importDate&&imp.turno===turno));
@@ -1126,7 +1131,7 @@ function readMainImportFile(file){
           if(candidateRoutes?.length){routeRows=candidateRoutes;rawRows=candidate;break;}
         }
       }
-      else{const wb=XLSX.read(new Uint8Array(evt.target.result),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];if(!ws)throw new Error('A planilha não contém abas.');rawRows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,cellDates:true});}
+      else{const wb=XLSX.read(new Uint8Array(evt.target.result),{type:'array',cellDates:true});if(!wb.SheetNames?.length)throw new Error('A planilha não contém abas.');const preferred=wb.SheetNames.slice().sort((a,b)=>(a.toUpperCase()==='RETORNO'?0:1)-(b.toUpperCase()==='RETORNO'?0:1));for(const name of preferred){const candidate=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:null,raw:true,cellDates:true});const riskEntries=buildEntriesFromRawRows(candidate);const candidateRoutes=buildLostRoutesFromRawRows(candidate);if(riskEntries?.length){entries=riskEntries;rawRows=candidate;break;}if(candidateRoutes?.length){routeRows=candidateRoutes;rawRows=candidate;break;}if(!rawRows)rawRows=candidate;}}
       /* O primeiro campo do DASH LOST aceita os dois relatórios. Primeiro
          tenta o formato LOST/Risco LM; se não casar, converte Pacotes em Rota
          para a mesma estrutura principal do dashboard. */
@@ -1138,6 +1143,47 @@ function readMainImportFile(file){
     if(/\.csv$/i.test(file.name))reader.readAsText(file,'UTF-8');else reader.readAsArrayBuffer(file);
   });
 }
+function readFormattedLostFile(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error('Falha ao ler '+file.name+'.'));
+    const choose=rows=>{
+      if(!rows||!rows.length) return null;
+      const routeRows=buildLostRoutesFromRawRows(rows);
+      if(!routeRows?.length) return null;
+      const entries=routeRowsAsMainEntries(routeRows);
+      if(entries.length) entries.__routeRows=routeRows;
+      return entries;
+    };
+    try{
+      if(/\.csv$/i.test(file.name)){
+        reader.onload=e=>{try{const text=String(e.target.result||'').replace(/^\uFEFF/,'');const delims=Array.from(new Set([detectDelimiter(text),',',';','\t']));let entries=null;for(const delim of delims){entries=choose(parseDelimitedText(text,delim));if(entries?.length)break;}if(!entries)throw new Error('Não reconheci as colunas BASE, PACOTE, ROTA, MOTORISTA, MOTIVO, DIAS PARADO e VALOR.');resolve(entries);}catch(err){reject(err);}};
+        reader.readAsText(file,'UTF-8');
+      }else{
+        reader.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});let entries=null;const preferred=(wb.SheetNames||[]).slice().sort((a,b)=>(a.toUpperCase()==='RETORNO'?0:1)-(b.toUpperCase()==='RETORNO'?0:1));for(const name of preferred){const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:null,raw:true,cellDates:true});entries=choose(rows);if(entries?.length)break;}if(!entries)throw new Error('Não reconheci uma aba de retorno com as colunas esperadas.');resolve(entries);}catch(err){reject(err);}};
+        reader.readAsArrayBuffer(file);
+      }
+    }catch(err){reject(err);}
+  });
+}
+function describeFormattedLostBatch(files){
+  const inputDate=document.getElementById('lostFormatadoDia')?.value||'', turno=document.getElementById('lostFormatadoTurno')?.value||'Manhã';
+  return files.map((file,index)=>({file,index,importDate:(files.length===1&&lostFormatadoDateManuallySet&&inputDate)||extractSingleFileDate(file.name)||inputDate||todayStr(),turno:extractFileTurno(file.name)||turno,fileTime:extractFileTime(file.name)})).sort((a,b)=>a.importDate.localeCompare(b.importDate)||a.index-b.index);
+}
+function setFormattedLostProgress(message,active){const box=document.getElementById('lostFormatadoProgress');if(!box)return;box.hidden=!active;box.textContent=active?'⏳ '+message:'';document.body.classList.toggle('is-importing',Boolean(active));}
+['input','change'].forEach(evt=>document.getElementById('lostFormatadoDia')?.addEventListener(evt,()=>{lostFormatadoDateManuallySet=true;}));
+document.getElementById('fileInputLostFormatado')?.addEventListener('change',function(e){
+  const files=Array.from(e.target.files||[]);if(!files.length)return;pendingLostFormatadoFiles=files;
+  if(files.length===1){const d=extractSingleFileDate(files[0].name);if(d&&!lostFormatadoDateManuallySet)document.getElementById('lostFormatadoDia').value=d;const t=extractFileTurno(files[0].name);if(t)document.getElementById('lostFormatadoTurno').value=t;}
+  const btn=document.getElementById('btnConfirmLostFormatado');btn.disabled=false;btn.textContent=files.length>1?'Importar '+files.length:'OK';e.target.value='';
+});
+document.getElementById('btnConfirmLostFormatado')?.addEventListener('click',async function(){
+  if(!pendingLostFormatadoFiles.length)return;const items=describeFormattedLostBatch(pendingLostFormatadoFiles.slice());this.disabled=true;let imported=0,replaced=0;const errors=[];setFormattedLostProgress('Lendo a planilha de retorno…',true);
+  try{for(let i=0;i<items.length;i++){const item=items[i];this.textContent='Lendo '+(i+1)+'/'+items.length+'…';setFormattedLostProgress('Processando '+(i+1)+' de '+items.length+': '+item.file.name,true);try{const entries=await readFormattedLostFile(item.file);const result=finishImportMain(entries,item.file.name,item.importDate,item.turno,item.fileTime,'lost-formatado');imported++;if(result.replaced)replaced++;}catch(err){console.error(err);errors.push(item.file.name+': '+(err.message||'erro de leitura'));}}
+    if(imported){setFormattedLostProgress('Atualizando o Análise Lost…',true);const latest=IMPORTS.slice().sort((a,b)=>compareMainImports(b,a))[0];selectedImportId=latest?.id||null;saveSelectedImport();persistImports();rebuildStateData();document.getElementById('emptyState').style.display='none';currentTab='TODOS';currentBaseFilter='TODAS';topBasesMode='TODOS';document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.state==='TODOS'));updateImportUI();renderAll();}
+  }finally{setFormattedLostProgress('',false);pendingLostFormatadoFiles=[];lostFormatadoDateManuallySet=false;this.disabled=true;this.textContent='OK';}
+  alert(imported+' arquivo(s) importado(s)'+(replaced?' · '+replaced+' importação(ões) anterior(es) substituída(s)':'')+'.'+(errors.length?'\n\nNão foi possível importar:\n'+errors.join('\n'):''));
+});
 ['input','change'].forEach(evt=>document.getElementById('impDia').addEventListener(evt,()=>{importDateManuallySet=true;}));
 document.getElementById('fileInput').addEventListener('change', function(e){
   const files=Array.from(e.target.files||[]);if(!files.length)return;pendingImportFiles=files;

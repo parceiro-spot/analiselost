@@ -92,7 +92,7 @@ Cada linha do **Valor Revertido** tem o botão **Ocultar** (a base sai da tabela
 
 ## Formatação dos valores no Análise LOST
 
-Os valores agora são normalizados antes da exibição, aceitando números e textos no padrão brasileiro, como `104.127,40`, inclusive quando recuperados do armazenamento local. Nos cartões e rankings de bases, totais grandes aparecem de forma compacta, por exemplo **R$ 107,5k** (ou **R$ 108k** quando o valor arredondado for esse); tooltips, detalhes, tabelas e exportações continuam mostrando o valor completo em reais.
+Os valores agora são normalizados antes da exibição, aceitando números e textos no padrão brasileiro, como `104.127,40`, inclusive quando recuperados do armazenamento local. Cartões, rankings, rótulos de gráficos, tooltips, detalhes, tabelas e exportações mostram o valor completo em reais, sem abreviações como `k` ou `mi`; por exemplo, a EMG8 aparece como **R$ 104.127,40** quando esse é o total da planilha.
 
 ## Importação da planilha LOST
 
@@ -142,3 +142,9 @@ A aba **Importados** saiu da barra de abas do Análise LOST. Para anexar planilh
 - Cada pacote do detalhe tem o botão **Ver no Logistic ↗**, montado a partir do número encontrado na descrição, como `48247419487` em `PACOTE PERDIDO: UOH6I01 17/10/2026 48247419487`.
 - A Evolução no Tempo abre por mês e exibe o valor sobre os pontos do gráfico. O intervalo inclui as duas quinzenas dos meses completos entre De e Até; por exemplo, de 1ª quinzena de outubro até novembro entram 1ª e 2ª de outubro e as quinzenas de novembro dentro do limite.
 - O botão de câmera copia o print para a área de transferência; não baixa arquivo automaticamente.
+
+## Importação alternativa: LOST formatada corretamente
+
+A importação principal continua em **Configuração › Importados › Lost · 1) Pacotes perdidos** e aceita REPORT LOST/Pacotes em Rota. Quando a planilha não estiver nesse formato, use o cartão ao lado **Lost · 1B) LOST formatada corretamente**. Ele aceita diretamente a planilha de retorno, inclusive a aba `Retorno`, procurando as colunas `REGIONAL`, `BASE`, `TIPO`, `PACOTE`, `ROTA`, `MOTORISTA`, `MOTIVO`, `DIAS PARADO` e `VALOR (R$)`.
+
+Esse segundo caminho não salva a planilha apenas como justificativas: ele transforma cada linha em registro principal do LOST e grava no mesmo histórico de importações. Assim, os dados aparecem nas mesmas telas de Visão Geral, Ofensores, Regional e Base, Visão Diária, Análise, Valor Revertido e detalhes. Valores brasileiros como `104.127,40` e valores numéricos do Excel são normalizados antes das análises; cartões e rankings usam a forma compacta, por exemplo `R$ 104,1k`, enquanto detalhes exibem o valor completo.

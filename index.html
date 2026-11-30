@@ -454,6 +454,16 @@ document.addEventListener('DOMContentLoaded',function(){
         <div id="mainImportBatchSummary" style="display:none;margin-top:12px;padding:10px 12px;background:var(--bg-inset);border:1px solid var(--border-color);border-radius:9px;color:var(--text-secondary);font-size:12px;line-height:1.55;"></div>
         <div id="mainImportProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
       </div>
+      <div class="import-card lost-formatado-card">
+        <h3>Lost &middot; 1B) LOST formatada corretamente</h3>
+        <div class="hint"><strong>Plano alternativo para a planilha de retorno.</strong> Use quando o REPORT LOST não vier no formato esperado. O sistema lê diretamente as colunas <code>BASE</code>, <code>PACOTE</code>, <code>ROTA</code>, <code>MOTORISTA</code>, <code>MOTIVO</code>, <code>DIAS PARADO</code> e <code>VALOR (R$)</code>, mantendo o mesmo design, filtros e análises do Análise LOST.</div>
+        <div class="import-row2">
+          <div class="form-row" style="margin-bottom:0;"><label>Dia do arquivo</label><input type="date" id="lostFormatadoDia"></div>
+          <div class="form-row" style="margin-bottom:0;"><label>Turno</label><select id="lostFormatadoTurno"><option value="Manhã">Manhã</option><option value="Tarde">Tarde</option></select></div>
+        </div>
+        <div class="import-confirm-line"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg> Anexar LOST formatada<input type="file" id="fileInputLostFormatado" accept=".xlsx,.xls,.csv" multiple></label><button type="button" class="import-ok-btn" id="btnConfirmLostFormatado" disabled>OK</button></div>
+        <div id="lostFormatadoProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
+      </div>
       <div class="import-card">
         <h3>Lost &middot; 2) Nomes de motoristas (DS)</h3>
         <div class="hint"><strong>Planilha motorista.</strong> Anexe aqui o relatório com ID do transportador + Nome do transportador para converter o ID e mostrar o nome do motorista.</div>
