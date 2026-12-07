@@ -39,6 +39,8 @@
     compVisibleLimit: 500
   };
   var charts = {};
+  var driverMapCache = null;
+  var driverMapCacheSignature = '';
 
   /* ---------------------------------------------------------------- utils */
   function $(id) { return document.getElementById(id); }
@@ -1174,6 +1176,7 @@
   /* -------------------------------------------------------------- importar */
   function renderImportar() {
     var body = $('pfImportsBody');
+    renderDriverImportStatus();
     var imports = state.imports.slice().sort(function (a, b) {
       return (b.quinzena || '').localeCompare(a.quinzena || '') || String(b.importedAt).localeCompare(String(a.importedAt));
     });
@@ -1349,6 +1352,72 @@
     return { sheetName: sheetName, rows: out, detected: detectQuinzenaInfo(wb.SheetNames, fileName, out) };
   }
 
+  function driverHeaderKey(value) {
+    return normKey(value).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function parseDriverWorkbook(wb) {
+    var sheetNames = wb.SheetNames || [], selected = null, rows = null, idCol = -1, nameCol = -1, headerRow = 0;
+    for (var s = 0; s < sheetNames.length && idCol < 0; s++) {
+      var candidate = XLSX.utils.sheet_to_json(wb.Sheets[sheetNames[s]], { header: 1, defval: null, raw: true, blankrows: false });
+      for (var h = 0; h < Math.min(candidate.length, 30); h++) {
+        var headers = (candidate[h] || []).map(driverHeaderKey);
+        var foundId = headers.findIndex(function (x) { return /^(id )?(do )?(transportador|motorista|driver|carrier)( id)?$/.test(x) || /id.*(transportador|motorista|driver|carrier)/.test(x); });
+        var foundName = headers.findIndex(function (x) { return /^(nome )?(do )?(transportador|motorista|driver|carrier)( name)?$/.test(x) || /(nome|name).*(transportador|motorista|driver|carrier)/.test(x); });
+        if (foundId >= 0 && foundName >= 0) { selected = sheetNames[s]; rows = candidate; idCol = foundId; nameCol = foundName; headerRow = h; break; }
+      }
+    }
+    if (idCol < 0 || !rows) throw new Error('Não reconheci as colunas esperadas (ID do transportador e Nome do transportador).');
+    var map = {};
+    for (var r = headerRow + 1; r < rows.length; r++) {
+      var row = rows[r] || [], id = String(row[idCol] == null ? '' : row[idCol]).trim(), name = String(row[nameCol] == null ? '' : row[nameCol]).trim();
+      if (id && name && !/^id\s*$/i.test(id) && !/^nome/i.test(name)) map[id] = name;
+    }
+    if (!Object.keys(map).length) throw new Error('A planilha não contém nenhum motorista válido.');
+    return { map: map, sheetName: selected };
+  }
+  function renderDriverImportStatus() {
+    var box = $('pfDriverLastBox');
+    if (!box) return;
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('spot_dashboard_drivermap_v2') || 'null'); } catch (e) { saved = null; }
+    if (!saved || !saved.map || !Object.keys(saved.map).length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    $('pfDriverLastDt').textContent = saved.savedAt ? new Date(saved.savedAt).toLocaleString('pt-BR') : '—';
+    $('pfDriverLastMeta').textContent = fmtInt(Object.keys(saved.map).length) + ' motorista(s) mapeado(s) · ' + (saved.fileName || 'Planilha salva');
+  }
+  function setDriverProgress(html) {
+    var box = $('pfDriverProgress');
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = html;
+  }
+  function handleDriverFile(file) {
+    if (!file) return;
+    setDriverProgress('<div>Lendo ' + esc(file.name) + '...</div><div class="dim">Preparando a planilha de motoristas.</div>');
+    var reader = new FileReader();
+    reader.onerror = function () { setDriverProgress('<div class="err">Não foi possível ler o arquivo.</div>'); };
+    reader.onload = function (evt) {
+      setTimeout(function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellDates: true, dense: true, cellHTML: false, cellStyles: false, cellNF: false, cellFormula: false });
+          var parsed = parseDriverWorkbook(wb), saved = { fileName: file.name, savedAt: new Date().toISOString(), rows: Object.keys(parsed.map).length, map: parsed.map };
+          localStorage.setItem('spot_dashboard_drivermap_v2', JSON.stringify(saved));
+          driverMapCache = parsed.map;
+          driverMapCacheSignature = JSON.stringify(saved);
+          rebuildNameReferences();
+          state.compSignature = '';
+          renderDriverImportStatus();
+          renderAll();
+          setDriverProgress('<div class="ok">' + esc(file.name) + '</div><div>' + fmtInt(Object.keys(parsed.map).length) + ' motorista(s) importado(s).</div>');
+        } catch (err) {
+          console.error(err);
+          setDriverProgress('<div class="err">' + esc(err.message || 'Erro ao carregar o relatório de motoristas.') + '</div>');
+        }
+      }, 30);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
   function splitRowsIntoQuinzenas(rows, detected, forcedQ, forcedMonth) {
     if (forcedQ !== 'auto' || forcedMonth || detected.explicitQ) {
       var year = detected.year, month = detected.month;
@@ -1512,13 +1581,23 @@
     var raw = String(id == null ? '' : id).trim();
     if (!raw) return '';
     if (/[A-Za-zÀ-ÿ]/.test(raw) && /\s/.test(raw)) return raw;
+    var mapped = driverMapCache && driverMapCache[raw];
+    return meaningfulName(mapped) ? String(mapped).trim() : '';
+  }
+  function loadDriverMapCache() {
     try {
-      var saved = JSON.parse(localStorage.getItem('spot_dashboard_drivermap_v2') || 'null');
-      var mapped = saved && saved.map ? saved.map[raw] : '';
-      return meaningfulName(mapped) ? String(mapped).trim() : '';
-    } catch (e) { return ''; }
+      var raw = localStorage.getItem('spot_dashboard_drivermap_v2') || '';
+      if (raw === driverMapCacheSignature) return;
+      var saved = raw ? JSON.parse(raw) : null;
+      driverMapCache = saved && saved.map && typeof saved.map === 'object' ? saved.map : {};
+      driverMapCacheSignature = raw;
+    } catch (e) {
+      driverMapCache = {};
+      driverMapCacheSignature = '';
+    }
   }
   function rebuildNameReferences() {
+    loadDriverMapCache();
     var refs = new Map();
     function add(key, base, driver) {
       if (!key) return;
@@ -1782,6 +1861,11 @@
     /* importação */
     $('pfFileInput').addEventListener('change', function () {
       handleFiles(this.files);
+      this.value = '';
+    });
+    $('pfDriverFileInput').addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      if (file) handleDriverFile(file);
       this.value = '';
     });
     $('pfImportsBody').addEventListener('change', function (ev) {

@@ -319,7 +319,19 @@
       </div>
 
       <div class="import-card">
-        <h3>2) Como o sistema organiza</h3>
+        <h3>2) Nomes de motoristas (DS)</h3>
+        <div class="hint"><strong>Planilha de motoristas.</strong> Anexe o REPORT DRIVER com as colunas de ID do transportador e Nome do transportador para trocar os códigos pelos nomes na Pré-Fatura.</div>
+        <div class="import-lastbox" id="pfDriverLastBox" style="display:none;margin-top:16px;">
+          <div class="lbl">Última planilha de motoristas</div>
+          <div class="dt" id="pfDriverLastDt">—</div>
+          <div class="meta" id="pfDriverLastMeta">—</div>
+        </div>
+        <div class="import-confirm-line" style="margin-top:18px;"><label class="upload-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.2c.6-1.4 2-2.2 3.5-2.2s2.9.8 3.5 2.2M15 10h4M15 13.5h4"/></svg> Anexar planilha motorista<input type="file" id="pfDriverFileInput" accept=".xlsx,.xls"></label></div>
+        <div id="pfDriverProgress" class="import-progress" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <div class="import-card">
+        <h3>3) Como o sistema organiza</h3>
         <ul class="pf-bullets">
           <li><strong>Uma planilha = uma quinzena.</strong> A 1ª quinzena (dias 1 a 15) e a 2ª (dias 16 ao fim) ficam separadas.</li>
           <li><strong>Duas planilhas na mesma quinzena:</strong> pode anexar as duas; os valores são somados naquela quinzena.</li>

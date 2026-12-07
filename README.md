@@ -124,6 +124,8 @@ O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `pre
 5. **Comparação** – lê o histórico das planilhas LOST já importadas no Análise LOST e compara, por mês e por número de pacote, o valor da Pré Fatura, o valor LOST, a diferença e o status (nos dois, somente LOST ou somente Pré Fatura). Inclui filtros, gráfico mensal, tabela de auditoria, link direto para o Logistics, botão **Copiar print** e botão **Gerar Excel**.
 6. **Importar Planilhas** – anexo de uma ou várias planilhas, escolha manual de quinzena/mês, lista das planilhas salvas (com correção de quinzena e exclusão) e resumo por quinzena.
 
+Na tela **Importar Planilhas**, o cartão **Nomes de motoristas (DS)** também aceita o REPORT DRIVER usado no Análise LOST. O sistema reconhece as colunas de ID e nome do transportador, salva o mapa no mesmo armazenamento local do dashboard LOST e aplica os nomes aos registros já importados sem alterar valores ou duplicar pacotes. A leitura do mapa é feita uma vez por atualização, evitando releituras repetidas que deixavam históricos grandes lentos.
+
 ### Período
 Os filtros globais (topo de todas as telas) têm **De/Até por quinzena** e atalhos **Última, 3 meses, 6 meses, 12 meses e Tudo**. Os atalhos contam a partir da última quinzena importada, então "3 meses" mostra as seis últimas quinzenas (três meses) que existirem no navegador.
 
