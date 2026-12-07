@@ -115,6 +115,12 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-var.flat{color:var(--text-muted)}
 .pf-count{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted)}
 .pf-empty-row td{text-align:center;color:var(--text-muted);padding:26px 12px!important;font-size:12.5px}
+.pf-repeat-alert{margin-bottom:18px;border-color:var(--yellow-warning);box-shadow:0 0 0 1px rgba(255,215,0,.14) inset}
+.pf-repeat-alert .pf-scroll{max-height:360px}
+.pf-repeat-details{white-space:normal!important;min-width:360px;line-height:1.55}
+.pf-repeat-details div+div{margin-top:3px;padding-top:3px;border-top:1px dashed var(--border-color)}
+.pf-repeat-search{color:var(--spot-green);padding:0!important;font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.pf-repeat-search:hover{text-decoration:underline;color:var(--spot-primary)}
 
 /* ---------- detalhes ---------- */
 .pf-detail-card{border-color:var(--spot-dark);box-shadow:0 0 0 1px var(--spot-glow) inset}

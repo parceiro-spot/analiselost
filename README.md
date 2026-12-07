@@ -111,6 +111,8 @@ O cartão **PRÉ FATURA** abre `prefatura.html` (arquivos `prefatura.html`, `pre
 - Lê a aba `Lost pack` ou `Lost` de cada planilha de pré-fatura (o nome do arquivo pode mudar; o reconhecimento é pelo nome da aba).
 - Cada planilha é guardada em uma **quinzena** (`1ª` ou `2ª` do mês). A quinzena é detectada pelo nome do arquivo/aba (`1Q`, `2Q`, `Detalhes 1Q Outubro`, etc.) e pode ser corrigida depois na lista de planilhas importadas (select 1ª/2ª + mês/ano).
 - **Duas planilhas na mesma quinzena** são somadas; a lixeira exclui uma planilha sem afetar as outras.
+- Se o mesmo pacote aparecer nas planilhas `Lost`/`Lost pack` da 1ª e da 2ª quinzena do mesmo mês, ele é consolidado uma única vez. O dashboard não soma o valor duplicado; mantém a primeira ocorrência histórica e completa nela os campos que só existirem na outra linha.
+- Se o mesmo ID reaparecer em qualquer quinzena ou mês posterior, ele permanece contabilizado apenas na primeira quinzena histórica em que foi encontrado. O bloco **IDs reincidentes** lista a primeira ocorrência e todas as repetições, com quinzena, motorista, base e valor; clicar no ID preenche a busca e abre **Motoristas Ofensores** para consultar o registro original.
 - Colunas usadas: `Bases`, `Tipo`, `Descrição`, `ID da rota`, `Data de Inicio`, `Placa`, `Motorista`, `Quantidade`, `Preço unitário` e `Total`. Valor = `Total` quando existir; senão `Preço unitário × Quantidade`.
 - Regional vem do prefixo da base: `SES/EES/EBA` = ES, `SMG/EMG` = MG, `SBA` = BA, `SRJ/ERJ` = RJ, `SSP` = SP, `BRxx` = pela UF. Linha sem base entra como **SEM BASE** (continua somando no total).
 

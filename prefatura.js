@@ -17,6 +17,7 @@
   var state = {
     imports: [],
     entries: [],
+    repeats: [],
     keys: [],
     filters: { from: '', to: '', regional: 'TODOS', base: 'TODAS', tipo: 'TODOS', search: '', preset: 'tudo' },
     page: 'geral',
@@ -302,9 +303,80 @@
       }
     }
   }
+  function hasEntryValue(v) {
+    var value = normKey(v);
+    return value !== '' && value !== '—' && value !== 'sem base' && value !== 'nao informado' && value !== 'n/d';
+  }
+  function mergeEntryField(current, incoming) {
+    return hasEntryValue(current) ? current : incoming;
+  }
+  function entryPackageKey(entry) {
+    var number = String(entry.packageNumber || entry.pkg || '').trim();
+    if (/^\d{8,}$/.test(number)) return 'id:' + number;
+    var name = normKey(entry.packageName || '');
+    return name && name !== '—' ? 'name:' + name : '';
+  }
+  function mergeDuplicateEntries(entries) {
+    var merged = [], byKey = new Map(), repeatMap = new Map();
+    var ordered = entries.slice().sort(function (a, b) {
+      var aq = qParts(a.q), bq = qParts(b.q);
+      return (aq.year - bq.year) || (aq.month - bq.month) || (aq.q - bq.q) ||
+        String(a.importedAt || '').localeCompare(String(b.importedAt || '')) ||
+        (a.importOrder || 0) - (b.importOrder || 0);
+    });
+    ordered.forEach(function (entry) {
+      var packageKey = entryPackageKey(entry);
+      /* Sem identificador confiável, não deduplicar: duas linhas sem ID podem
+         ser pacotes diferentes. A chave é global para capturar reincidência
+         entre meses diferentes, não apenas entre 1Q e 2Q. */
+      var key = packageKey;
+      if (!key) { merged.push(entry); return; }
+      var index = byKey.get(key);
+      if (index == null) {
+        byKey.set(key, merged.length);
+        merged.push(entry);
+        return;
+      }
+      var first = merged[index];
+      var repeat = repeatMap.get(key);
+      if (!repeat) {
+        repeat = { key: entry.packageNumber || entry.pkg || key.replace(/^id:/, ''), first: first, occurrences: [first] };
+        repeatMap.set(key, repeat);
+      }
+      repeat.occurrences.push(entry);
+      /* A primeira ocorrência continua sendo a única contabilizada. As linhas
+         seguintes só completam campos que estejam ausentes nela. */
+      first.base = mergeEntryField(first.base, entry.base);
+      first.baseName = mergeEntryField(first.baseName, entry.baseName);
+      first.regional = mergeEntryField(first.regional, entry.regional);
+      first.tipo = mergeEntryField(first.tipo, entry.tipo);
+      first.driver = mergeEntryField(first.driver, entry.driver);
+      first.driverKey = mergeEntryField(first.driverKey, entry.driverKey);
+      first.plate = mergeEntryField(first.plate, entry.plate);
+      first.date = mergeEntryField(first.date, entry.date);
+      first.pkg = mergeEntryField(first.pkg, entry.pkg);
+      first.route = mergeEntryField(first.route, entry.route);
+      first.description = mergeEntryField(first.description, entry.description);
+      first.packageName = mergeEntryField(first.packageName, entry.packageName);
+      first.packageNumber = mergeEntryField(first.packageNumber, entry.packageNumber);
+    });
+    return {
+      entries: merged,
+      repeats: Array.from(repeatMap.values()).map(function (repeat) {
+        return {
+          key: repeat.key,
+          firstQ: repeat.first.q,
+          firstValue: repeat.first.value,
+          occurrences: repeat.occurrences.map(function (entry) {
+            return { q: entry.q, value: entry.value, driver: entry.driver, base: entry.baseName || entry.base, date: entry.date, file: entry.imp };
+          })
+        };
+      })
+    };
+  }
   function buildEntries() {
     var out = [];
-    state.imports.forEach(function (imp) {
+    state.imports.forEach(function (imp, importOrder) {
       (imp.rows || []).forEach(function (r) {
         var rawBase = normBase(r[0]);
         var base = isUnassignedBase(rawBase) ? '' : rawBase;
@@ -314,6 +386,8 @@
         var driver = String(r[2] || '').trim() || 'NÃO INFORMADO';
         out.push({
           imp: imp.id,
+          importedAt: imp.importedAt,
+          importOrder: importOrder,
           q: imp.quinzena,
           base: base || 'SEM BASE',
           baseName: baseName,
@@ -332,7 +406,9 @@
         });
       });
     });
-    state.entries = out;
+    var consolidated = mergeDuplicateEntries(out);
+    state.entries = consolidated.entries;
+    state.repeats = consolidated.repeats;
     var importedKeys = sortKeys(Array.from(new Set(state.imports.map(function (i) { return i.quinzena; }).filter(Boolean))));
     state.keys = importedKeys.length ? allQuinzenaKeysBetween(importedKeys[0], importedKeys[importedKeys.length - 1]) : [];
   }
@@ -367,7 +443,8 @@
       if (f.base !== 'TODAS' && e.base !== f.base) return false;
       if (f.tipo !== 'TODOS' && e.tipo !== f.tipo) return false;
       if (search) {
-        if (e.driverKey.indexOf(search) === -1 && normKey(e.base).indexOf(search) === -1 && String(e.pkg).indexOf(search) === -1) return false;
+        var searchable = [e.driverKey, e.base, e.baseName, e.pkg, e.packageNumber, e.packageName, e.description, e.route].map(normKey).join(' ');
+        if (searchable.indexOf(search) === -1) return false;
       }
       return true;
     });
@@ -375,6 +452,25 @@
   function filteredEntries() { return baseFilters(activeKeys()); }
   function previousEntries() { return baseFilters(previousKeys()); }
   function sumValue(list) { return list.reduce(function (a, e) { return a + e.value; }, 0); }
+
+  function renderRepeatAlert() {
+    var box = $('pfRepeatAlert'), body = $('pfRepeatBody');
+    if (!box || !body) return;
+    box.hidden = !state.repeats.length;
+    if (!state.repeats.length) return;
+    var repeatedOccurrences = state.repeats.reduce(function (total, repeat) { return total + repeat.occurrences.length - 1; }, 0);
+    $('pfRepeatCount').textContent = fmtInt(state.repeats.length) + ' ID(s) · ' + fmtInt(repeatedOccurrences) + ' repetição(ões)';
+    body.innerHTML = state.repeats.slice().sort(function (a, b) { return String(a.firstQ).localeCompare(String(b.firstQ)); }).map(function (repeat) {
+      var first = repeat.occurrences[0];
+      var details = repeat.occurrences.map(function (occurrence, index) {
+        return '<div><strong>' + (index === 0 ? 'Primeira: ' : 'Repetiu: ') + esc(qLabel(occurrence.q)) + '</strong> · ' + esc(occurrence.driver || 'NÃO INFORMADO') + ' · ' + esc(occurrence.base || 'SEM BASE') + ' · ' + fmtBRL(occurrence.value) + '</div>';
+      }).join('');
+      return '<tr><td><button type="button" class="btn-reset pf-repeat-search" data-repeat-id="' + esc(repeat.key) + '"><strong>' + esc(repeat.key) + '</strong></button></td>' +
+        '<td>' + esc(qLabel(first.q)) + '<br><span class="dim">' + fmtBRL(first.value) + '</span></td>' +
+        '<td class="num">' + fmtInt(repeat.occurrences.length) + '</td><td class="pf-repeat-details">' + details + '</td>' +
+        '<td><button type="button" class="btn-reset pf-repeat-search" data-repeat-id="' + esc(repeat.key) + '">Ver no Motoristas</button></td></tr>';
+    }).join('');
+  }
 
   function groupBy(list, keyFn, labelFn) {
     var map = new Map();
@@ -1468,6 +1564,7 @@
     $('pfEmpty').hidden = hasData || state.page === 'importar';
     $('pfFilters').style.display = state.page === 'importar' ? 'none' : '';
     renderFilterOptions();
+    renderRepeatAlert();
     if (state.page === 'geral') renderGeral();
     else if (state.page === 'regionais') renderRegionais();
     else if (state.page === 'motoristas') renderMotoristas();
@@ -1553,6 +1650,23 @@
 
     /* cliques nas tabelas */
     document.addEventListener('click', function (ev) {
+      var repeatButton = ev.target.closest ? ev.target.closest('[data-repeat-id]') : null;
+      if (repeatButton) {
+        ev.preventDefault();
+        state.filters.search = repeatButton.dataset.repeatId || '';
+        state.filters.from = state.keys[0] || '';
+        state.filters.to = state.keys[state.keys.length - 1] || '';
+        state.filters.regional = 'TODOS';
+        state.filters.base = 'TODAS';
+        state.filters.tipo = 'TODOS';
+        state.filters.preset = 'tudo';
+        state.driverDetail = null;
+        state.page = 'motoristas';
+        document.querySelectorAll('.nav-btn[data-page]').forEach(function (b) { b.classList.toggle('active', b.dataset.page === 'motoristas'); });
+        document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-motoristas'); });
+        renderAll();
+        return;
+      }
       var tr = ev.target.closest ? ev.target.closest('tr[data-base],tr[data-driver],tr[data-regional]') : null;
       if (!tr) return;
       if (ev.target.closest('button,a,select,input')) return;
