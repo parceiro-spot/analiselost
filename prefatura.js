@@ -18,6 +18,7 @@
     imports: [],
     entries: [],
     repeats: [],
+    nameRefs: new Map(),
     keys: [],
     filters: { from: '', to: '', regional: 'TODOS', base: 'TODAS', tipo: 'TODOS', search: '', preset: 'tudo' },
     page: 'geral',
@@ -409,6 +410,7 @@
     var consolidated = mergeDuplicateEntries(out);
     state.entries = consolidated.entries;
     state.repeats = consolidated.repeats;
+    rebuildNameReferences();
     var importedKeys = sortKeys(Array.from(new Set(state.imports.map(function (i) { return i.quinzena; }).filter(Boolean))));
     state.keys = importedKeys.length ? allQuinzenaKeysBetween(importedKeys[0], importedKeys[importedKeys.length - 1]) : [];
   }
@@ -462,8 +464,9 @@
     $('pfRepeatCount').textContent = fmtInt(state.repeats.length) + ' ID(s) · ' + fmtInt(repeatedOccurrences) + ' repetição(ões)';
     body.innerHTML = state.repeats.slice().sort(function (a, b) { return String(a.firstQ).localeCompare(String(b.firstQ)); }).map(function (repeat) {
       var first = repeat.occurrences[0];
+      var ref = state.nameRefs.get(compPackageKey(repeat.key)) || {};
       var details = repeat.occurrences.map(function (occurrence, index) {
-        return '<div><strong>' + (index === 0 ? 'Primeira: ' : 'Repetiu: ') + esc(qLabel(occurrence.q)) + '</strong> · ' + esc(occurrence.driver || 'NÃO INFORMADO') + ' · ' + esc(occurrence.base || 'SEM BASE') + ' · ' + fmtBRL(occurrence.value) + '</div>';
+        return '<div><strong>' + (index === 0 ? 'Primeira: ' : 'Repetiu: ') + esc(qLabel(occurrence.q)) + '</strong> · motorista: ' + esc(meaningfulDriver(occurrence.driver) ? occurrence.driver : (ref.driver || 'NÃO INFORMADO')) + ' · base: ' + esc(meaningfulName(occurrence.base) ? occurrence.base : (ref.base || 'SEM BASE')) + ' · ' + fmtBRL(occurrence.value) + '</div>';
       }).join('');
       return '<tr><td><button type="button" class="btn-reset pf-repeat-search" data-repeat-id="' + esc(repeat.key) + '"><strong>' + esc(repeat.key) + '</strong></button></td>' +
         '<td>' + esc(qLabel(first.q)) + '<br><span class="dim">' + fmtBRL(first.value) + '</span></td>' +
@@ -1497,6 +1500,52 @@
 
   /* ------------------------------------------------ comparação LOST x PF */
   function compPackageKey(v) { var s = String(v == null ? '' : v).trim(), m = s.match(/\b(\d{8,})\b/); return m ? m[1] : (s ? normKey(s) : ''); }
+  function meaningfulName(v) {
+    var s = String(v == null ? '' : v).trim(), k = normKey(s);
+    return s && k !== '—' && k !== 'sem base' && k !== 'nao informado' && k !== 'nao identificado' && k !== 'n/d';
+  }
+  function meaningfulDriver(v) {
+    var s = String(v == null ? '' : v).trim();
+    return meaningfulName(s) && !/^\d+$/.test(s);
+  }
+  function storedDriverName(id) {
+    var raw = String(id == null ? '' : id).trim();
+    if (!raw) return '';
+    if (/[A-Za-zÀ-ÿ]/.test(raw) && /\s/.test(raw)) return raw;
+    try {
+      var saved = JSON.parse(localStorage.getItem('spot_dashboard_drivermap_v2') || 'null');
+      var mapped = saved && saved.map ? saved.map[raw] : '';
+      return meaningfulName(mapped) ? String(mapped).trim() : '';
+    } catch (e) { return ''; }
+  }
+  function rebuildNameReferences() {
+    var refs = new Map();
+    function add(key, base, driver) {
+      if (!key) return;
+      var ref = refs.get(key) || { base: '', driver: '' };
+      if (!meaningfulName(ref.base) && meaningfulName(base)) ref.base = String(base).trim();
+      if (!meaningfulDriver(ref.driver) && meaningfulDriver(driver)) ref.driver = String(driver).trim();
+      refs.set(key, ref);
+    }
+    state.entries.forEach(function (entry) {
+      add(compPackageKey(entry.packageNumber || entry.pkg || entry.description), entry.baseName || entry.base, entry.driver);
+    });
+    state.compLost.forEach(function (imp) {
+      (imp.entries || []).forEach(function (entry) {
+        var driver = entry.motorista || entry.driverName || storedDriverName(entry.driverId) || entry.driverId;
+        add(compPackageKey(entry.pacote || entry.package || entry.idPacote), entry.baseName || entry.nomeBase || entry.base || entry.origem || entry.destino, driver);
+      });
+    });
+    state.nameRefs = refs;
+    state.entries.forEach(function (entry) {
+      var ref = refs.get(compPackageKey(entry.packageNumber || entry.pkg || entry.description));
+      if (!ref) return;
+      if (!meaningfulName(entry.baseName) && meaningfulName(ref.base)) entry.baseName = ref.base;
+      if (!meaningfulDriver(entry.driver) && meaningfulDriver(ref.driver)) { entry.driver = ref.driver; entry.driverKey = normKey(ref.driver); }
+      var mappedDriver = storedDriverName(entry.driver);
+      if (mappedDriver) { entry.driver = mappedDriver; entry.driverKey = normKey(mappedDriver); }
+    });
+  }
   function compMonth(v) { var d = parseDateValue(v); return d ? d.slice(0, 7) : ''; }
   function compMonthLabel(k) { if (!k) return 'Sem mês'; var p = k.split('-'); return MONTH_ABBR[(+p[1] || 1) - 1] + '/' + p[0]; }
   function loadLostForComparison() {
@@ -1511,8 +1560,8 @@
   }
   function prepareComparison() {
     var by = new Map();
-    state.entries.forEach(function (e) { var key = compPackageKey(e.pkg || e.packageNumber || e.description); if (!key) return; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', pfQ: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.pf += Number(e.value) || 0; g.pfRows++; g.pfMonth = g.pfMonth || (e.q ? e.q.slice(0, 7) : compMonth(e.date)); g.pfQ = g.pfQ || e.q || ''; g.base = g.base || e.baseName || e.base || 'SEM BASE'; g.regional = g.regional || e.regional || 'SEM BASE'; g.driver = g.driver || e.driver || 'NÃO INFORMADO'; by.set(key, g); });
-    state.compLost.forEach(function (imp) { var month = compMonth(imp.importDate); (imp.entries || []).forEach(function (e) { var key = compPackageKey(e.pacote || e.package || e.idPacote); if (!key) return; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.lost += toNumber(e.valor != null ? e.valor : e.value); g.lostRows++; g.lostMonth = g.lostMonth || month || compMonth(e.date); g.base = g.base || e.base || 'SEM BASE'; g.regional = g.regional || regionalFromBase(e.base || ''); g.driver = g.driver || e.motorista || e.driver || 'NÃO INFORMADO'; by.set(key, g); }); });
+    state.entries.forEach(function (e) { var key = compPackageKey(e.pkg || e.packageNumber || e.description); if (!key) return; var ref = state.nameRefs.get(key) || {}; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', pfQ: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.pf += Number(e.value) || 0; g.pfRows++; g.pfMonth = g.pfMonth || (e.q ? e.q.slice(0, 7) : compMonth(e.date)); g.pfQ = g.pfQ || e.q || ''; g.base = g.base || ref.base || e.baseName || e.base || 'SEM BASE'; g.regional = g.regional || e.regional || 'SEM BASE'; g.driver = g.driver || ref.driver || e.driver || 'NÃO INFORMADO'; by.set(key, g); });
+    state.compLost.forEach(function (imp) { var month = compMonth(imp.importDate); (imp.entries || []).forEach(function (e) { var key = compPackageKey(e.pacote || e.package || e.idPacote); if (!key) return; var ref = state.nameRefs.get(key) || {}; var g = by.get(key) || { key: key, pf: 0, lost: 0, pfMonth: '', lostMonth: '', pfQ: '', base: '', regional: '', driver: '', pfRows: 0, lostRows: 0 }; g.lost += toNumber(e.valor != null ? e.valor : e.value); g.lostRows++; g.lostMonth = g.lostMonth || month || compMonth(e.date); g.base = g.base || ref.base || e.baseName || e.nomeBase || e.base || 'SEM BASE'; g.regional = g.regional || regionalFromBase(e.base || ''); g.driver = g.driver || ref.driver || e.motorista || e.driver || 'NÃO INFORMADO'; by.set(key, g); }); });
     state.compRows = Array.from(by.values()).map(function (g) { g.month = g.pfMonth || g.lostMonth || ''; g.diff = g.pf - g.lost; g.status = g.pf > 0 && g.lost > 0 ? 'AMBOS' : (g.lost > 0 ? 'LOST' : 'PF'); return g; });
     state.compMonths = Array.from(new Set(state.compRows.map(function (g) { return g.month; }).filter(Boolean))).sort();
   }
@@ -1724,7 +1773,7 @@
     ['pfCompFrom', 'pfCompTo', 'pfCompStatus'].forEach(function (id) { $(id).addEventListener('change', renderComparacao); });
     var compSearchTimer = null;
     $('pfCompSearch').addEventListener('input', function () { clearTimeout(compSearchTimer); compSearchTimer = setTimeout(renderComparacao, 220); });
-    $('pfCompRefresh').addEventListener('click', function () { loadLostForComparison().then(function (list) { state.compLost = list; prepareComparison(); renderComparacao(); }); });
+    $('pfCompRefresh').addEventListener('click', function () { loadLostForComparison().then(function (list) { state.compLost = list; rebuildNameReferences(); prepareComparison(); state.compSignature = comparisonSignature(); renderComparacao(); }); });
     $('pfCompPrint').addEventListener('click', function () { captureElement($('page-comparacao'), 'review-lost-pre-fatura'); });
     $('pfCompExcel').addEventListener('click', exportComparisonWorkbook);
     $('pfCompImportPf').addEventListener('click', function () { setPage('importar'); });
@@ -1800,6 +1849,7 @@
     await loadStore();
     buildEntries();
     state.compLost = await loadLostForComparison();
+    rebuildNameReferences();
     if (state.keys.length) {
       state.filters.from = state.keys[0];
       state.filters.to = state.keys[state.keys.length - 1];
