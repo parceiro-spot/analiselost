@@ -503,7 +503,21 @@
   }
   function filteredEntries() { return baseFilters(activeKeys()); }
   function previousEntries() { return baseFilters(previousKeys()); }
-  function originalEntries() { return baseFilters(activeKeys(), state.rawEntries); }
+  function originalImportIds(keys) {
+    var wanted = new Set(keys), chosen = new Set(), seenQuinzenas = new Set();
+    state.imports.slice().sort(function (a, b) {
+      return String(a.importedAt || '').localeCompare(String(b.importedAt || '')) || String(a.id || '').localeCompare(String(b.id || ''));
+    }).forEach(function (imp) {
+      if (!wanted.has(imp.quinzena) || seenQuinzenas.has(imp.quinzena)) return;
+      seenQuinzenas.add(imp.quinzena);
+      chosen.add(imp.id);
+    });
+    return chosen;
+  }
+  function originalEntries() {
+    var ids = originalImportIds(activeKeys());
+    return baseFilters(activeKeys(), state.rawEntries).filter(function (entry) { return ids.has(entry.imp); });
+  }
   function sumValue(list) { return list.reduce(function (a, e) { return a + e.value; }, 0); }
 
   function renderRepeatAlert() {
