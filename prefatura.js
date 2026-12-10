@@ -178,8 +178,7 @@
     });
     return Array.from(groups.values()).sort(function (a, b) { return (a.year - b.year) || (a.month - b.month); }).map(function (group) {
       var qs = Array.from(group.qs).sort();
-      var qText = qs.length > 1 ? '1ª ou 2ª quinzena' : (qs[0] === 2 ? '2ª quinzena' : '1ª quinzena');
-      return qText + ' do mês anterior (' + MONTHS[group.month - 1].toUpperCase() + ')';
+      return (qs.length > 1 ? 'quinzenas anteriores (' : 'quinzena anterior (') + MONTHS[group.month - 1].toUpperCase() + ')';
     }).join(' e ');
   }
   function qShort(key) {
@@ -380,12 +379,13 @@
             crossQRepeat = { key: entry.packageNumber || entry.pkg || packageKey.replace(/^id:/, ''), first: previous, occurrences: [previous] };
             repeatMap.set(packageKey, crossQRepeat);
           }
-          var sameDetail = entryDetailKey(previous) && entryDetailKey(previous) === entryDetailKey(entry);
+          /* só sai da soma se for o MESMO ID com a MESMA informação e o MESMO valor */
+          var sameDetail = !!entryDetailKey(previous) && entryDetailKey(previous) === entryDetailKey(entry) && Math.abs((Number(previous.value) || 0) - (Number(entry.value) || 0)) < 0.005;
           if (sameDetail) {
             entry.repeatExcluded = true;
-            entry.repeatReason = 'ID repetido com o mesmo detalhe da primeira ocorrência; o valor foi retirado da soma para não duplicar a cobrança.';
+            entry.repeatReason = 'Mesmo ID, mesma informação e mesmo valor de uma quinzena anterior; o valor foi retirado da soma simulada para não duplicar a cobrança.';
           } else {
-            entry.repeatReason = 'ID repetido, mas o detalhe mudou; o valor foi mantido na nova quinzena.';
+            entry.repeatReason = 'ID repetido, mas a informação ou o valor mudou; o valor foi mantido na nova quinzena.';
           }
           crossQRepeat.occurrences.push(entry);
           if (sameDetail) return;
