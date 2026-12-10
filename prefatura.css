@@ -47,7 +47,7 @@ a.pf-nav-link .ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-w
 .pf-value-with-eye{display:flex;align-items:center;gap:8px}
 .pf-eye-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-top:8px;padding:4px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-inset);color:var(--spot-green);cursor:pointer;transition:all .18s}
 .pf-eye-btn:hover{border-color:var(--spot-primary);transform:translateY(-1px)}
-.pf-eye-btn.is-original{color:var(--svc-orange);border-color:var(--svc-orange)}
+.pf-eye-btn.is-simulated{color:var(--svc-orange);border-color:var(--svc-orange)}
 .pf-eye-btn .ico{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8}
 .pf-value-reason{margin-top:7px;color:var(--svc-orange);font-size:10.5px;font-weight:800;line-height:1.35;text-transform:uppercase}
 .pf-comp-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}

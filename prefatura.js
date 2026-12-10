@@ -38,7 +38,7 @@
     compMonths: [],
     compSignature: '',
     compVisibleLimit: 500,
-    showOriginalValue: false
+    showSimulatedValue: false
   };
   var charts = {};
   var driverMapCache = null;
@@ -503,22 +503,28 @@
   }
   function filteredEntries() { return baseFilters(activeKeys()); }
   function previousEntries() { return baseFilters(previousKeys()); }
-  function originalImportIds(keys) {
-    var wanted = new Set(keys), chosen = new Set(), byQuinzena = new Map();
-    state.imports.forEach(function (imp) {
-      if (!wanted.has(imp.quinzena)) return;
-      var current = byQuinzena.get(imp.quinzena);
-      /* Quando há uma planilha de detalhes e outra de descontos da mesma
-         quinzena, a planilha completa é a de maior total. Ela é a referência
-         do olhinho; a segunda continua disponível apenas para comparação. */
-      if (!current || (Number(imp.total) || 0) > (Number(current.total) || 0)) byQuinzena.set(imp.quinzena, imp);
-    });
-    byQuinzena.forEach(function (imp) { chosen.add(imp.id); });
-    return chosen;
-  }
+  /* Valor ORIGINAL = tudo o que está nas planilhas de cada quinzena.
+     Todas as planilhas da mesma quinzena (ex.: Detalhes + Descontos) entram;
+     o mesmo ID dentro da MESMA quinzena conta uma vez só (mantém a primeira
+     linha). IDs repetidos de quinzenas anteriores NÃO são retirados aqui:
+     essa retirada é a simulação, mostrada com o olhinho aberto. */
   function originalEntries() {
-    var ids = originalImportIds(activeKeys());
-    return baseFilters(activeKeys(), state.rawEntries).filter(function (entry) { return ids.has(entry.imp); });
+    var keys = new Set(activeKeys());
+    var ordered = state.rawEntries.filter(function (e) { return keys.has(e.q); }).sort(function (a, b) {
+      return String(a.importedAt || '').localeCompare(String(b.importedAt || '')) ||
+        (a.importOrder || 0) - (b.importOrder || 0);
+    });
+    var seen = new Set(), out = [];
+    ordered.forEach(function (entry) {
+      var pk = entryPackageKey(entry);
+      if (pk) {
+        var k = String(entry.q || '') + '|' + pk;
+        if (seen.has(k)) return;
+        seen.add(k);
+      }
+      out.push(entry);
+    });
+    return baseFilters(activeKeys(), out);
   }
   function sumValue(list) { return list.reduce(function (a, e) { return a + e.value; }, 0); }
 
@@ -739,17 +745,17 @@
     var qs = activeKeys();
 
     var valueEl = $('pfKpiValor'), eye = $('pfToggleOriginalValue'), reasonEl = $('pfKpiValorReason');
-    var showingOriginal = !!state.showOriginalValue;
-    valueEl.textContent = fmtBRL(showingOriginal ? originalTotal : total);
+    var showingSimulated = !!state.showSimulatedValue;
+    valueEl.textContent = fmtBRL(showingSimulated ? total : originalTotal);
     if (eye) {
-      eye.classList.toggle('is-original', showingOriginal);
-      eye.setAttribute('aria-label', showingOriginal ? 'Voltar para o valor corrigido' : 'Ver valor original da planilha');
-      eye.title = showingOriginal ? 'Voltar para o valor corrigido' : 'Ver valor original da planilha';
-      eye.innerHTML = showingOriginal ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7a15 15 0 0 1-2.8 4.3M6.3 6.3C4.4 7.7 3 10 2.5 12c1 2.5 4.5 7 9.5 7 1.3 0 2.5-.3 3.6-.8"/></svg>' : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+      eye.classList.toggle('is-simulated', showingSimulated);
+      eye.setAttribute('aria-label', showingSimulated ? 'Voltar para o valor original da planilha' : 'Ver valor simulado');
+      eye.title = showingSimulated ? 'Voltar para o valor original da planilha' : 'Ver valor simulado';
+      eye.innerHTML = !showingSimulated ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7a15 15 0 0 1-2.8 4.3M6.3 6.3C4.4 7.7 3 10 2.5 12c1 2.5 4.5 7 9.5 7 1.3 0 2.5-.3 3.6-.8"/></svg>' : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.5"/></svg>';
     }
     var activeReason = excludedReasonText(activeKeys());
     if (reasonEl) {
-      reasonEl.hidden = !(excludedValue > 0.005 && activeReason);
+      reasonEl.hidden = !(showingSimulated && excludedValue > 0.005 && activeReason);
       reasonEl.textContent = activeReason ? 'VALOR ABAIXO POR MOTIVO DE: IDs que se encontram na ' + activeReason + '.' : '';
     }
     $('pfKpiPacotes').textContent = fmtInt(list.length);
@@ -1828,7 +1834,7 @@
     });
     $('pfEmptyGo').addEventListener('click', function () { setPage('importar'); });
     $('pfToggleOriginalValue').addEventListener('click', function () {
-      state.showOriginalValue = !state.showOriginalValue;
+      state.showSimulatedValue = !state.showSimulatedValue;
       renderGeral();
     });
 
