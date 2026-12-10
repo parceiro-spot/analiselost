@@ -504,14 +504,16 @@
   function filteredEntries() { return baseFilters(activeKeys()); }
   function previousEntries() { return baseFilters(previousKeys()); }
   function originalImportIds(keys) {
-    var wanted = new Set(keys), chosen = new Set(), seenQuinzenas = new Set();
-    state.imports.slice().sort(function (a, b) {
-      return String(a.importedAt || '').localeCompare(String(b.importedAt || '')) || String(a.id || '').localeCompare(String(b.id || ''));
-    }).forEach(function (imp) {
-      if (!wanted.has(imp.quinzena) || seenQuinzenas.has(imp.quinzena)) return;
-      seenQuinzenas.add(imp.quinzena);
-      chosen.add(imp.id);
+    var wanted = new Set(keys), chosen = new Set(), byQuinzena = new Map();
+    state.imports.forEach(function (imp) {
+      if (!wanted.has(imp.quinzena)) return;
+      var current = byQuinzena.get(imp.quinzena);
+      /* Quando há uma planilha de detalhes e outra de descontos da mesma
+         quinzena, a planilha completa é a de maior total. Ela é a referência
+         do olhinho; a segunda continua disponível apenas para comparação. */
+      if (!current || (Number(imp.total) || 0) > (Number(current.total) || 0)) byQuinzena.set(imp.quinzena, imp);
     });
+    byQuinzena.forEach(function (imp) { chosen.add(imp.id); });
     return chosen;
   }
   function originalEntries() {
