@@ -79,14 +79,6 @@
     <button type="button" class="btn-reset" id="pfReset" title="Limpar todos os filtros"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4h4"/></svg> Limpar</button>
   </div>
 
-  <div class="chart-card pf-repeat-alert" id="pfRepeatAlert" hidden>
-    <div class="chart-card-head"><div><h3>IDs reincidentes</h3><div class="chart-hint">O pacote é contabilizado somente na primeira quinzena em que apareceu. As ocorrências posteriores ficam aqui para auditoria.</div></div><span class="pf-count" id="pfRepeatCount"></span></div>
-    <div class="table-scroll pf-scroll"><table class="pf-table">
-      <thead><tr><th>ID do pacote</th><th>Primeira ocorrência</th><th>Ocorrências encontradas</th><th>Detalhes das ocorrências</th><th></th></tr></thead>
-      <tbody id="pfRepeatBody"></tbody>
-    </table></div>
-  </div>
-
   <div class="empty-state pf-empty-state" id="pfEmpty" hidden>
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
     <h2>Nenhuma planilha de pré fatura importada</h2>
@@ -105,7 +97,7 @@
     </div>
 
     <div class="pf-kpis">
-      <div class="pf-kpi main"><div class="lbl">Valor total da pré fatura</div><div class="val" id="pfKpiValor">R$ 0,00</div><div class="pf-delta" id="pfKpiValorDelta"></div></div>
+      <div class="pf-kpi main"><div class="lbl">Valor total da pré fatura</div><div class="pf-value-with-eye"><div class="val" id="pfKpiValor">R$ 0,00</div><button type="button" class="pf-eye-btn" id="pfToggleOriginalValue" aria-label="Ver valor original da planilha" title="Ver valor original da planilha"></button></div><div class="pf-value-reason" id="pfKpiValorReason" hidden>VALOR ABAIXO POR MOTIVO DE: IDs que se encontram na primeira quinzena.</div><div class="pf-delta" id="pfKpiValorDelta"></div></div>
       <div class="pf-kpi"><div class="lbl">Pacotes</div><div class="val" id="pfKpiPacotes">0</div><div class="pf-delta" id="pfKpiPacotesDelta"></div></div>
       <div class="pf-kpi"><div class="lbl">Bases ofensoras</div><div class="val" id="pfKpiBases">0</div><div class="pf-kpi-foot" id="pfKpiBasesFoot">&nbsp;</div></div>
       <div class="pf-kpi"><div class="lbl">Motoristas ofensores</div><div class="val" id="pfKpiMotoristas">0</div><div class="pf-kpi-foot" id="pfKpiMotoristasFoot">&nbsp;</div></div>
@@ -140,6 +132,10 @@
         <thead><tr><th>Quinzena</th><th>Valor</th><th>Pacotes</th><th>Bases</th><th>Motoristas</th><th>SVC</th><th>XPT</th><th>Variação</th></tr></thead>
         <tbody id="pfQuinzenaBody"></tbody>
       </table></div>
+    </div>
+    <div class="chart-card pf-value-reason-alert" id="pfValueReasonAlert" hidden>
+      <div class="chart-card-head"><div><h3>VALOR ABAIXO POR MOTIVO DE:</h3><div class="chart-hint">A explicação fica oculta. Clique no botão para entender quais IDs foram retirados e por quê.</div></div><button type="button" class="btn-reset pf-repeat-toggle" data-target="pfValueReasonBody" aria-expanded="false">Mostrar explicação</button></div>
+      <div id="pfValueReasonBody" class="pf-collapsed-body" hidden></div>
     </div>
   </div>
 
@@ -227,6 +223,13 @@
         <div><div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Base</th><th>Valor</th><th>Pacotes</th><th>Quinzenas</th></tr></thead><tbody id="pfDriverDetailBases"></tbody></table></div></div>
       </div>
       <div class="table-scroll pf-scroll tall"><table class="pf-table"><thead><tr><th>Quinzena</th><th>Nome do pacote / Nº</th><th>Base</th><th>Descrição completa</th><th>ID da rota</th><th>Data</th><th>Valor</th></tr></thead><tbody id="pfDriverDetailRows"></tbody></table></div>
+    </div>
+    <div class="chart-card pf-repeat-alert" id="pfRepeatAlert" hidden>
+      <div class="chart-card-head"><div><h3>IDs reincidentes</h3><div class="chart-hint">Aviso dos motoristas. O painel começa minimizado; clique para abrir e clique novamente para fechar.</div></div><div class="pf-head-tools"><span class="pf-count" id="pfRepeatCount"></span><button type="button" class="btn-reset pf-repeat-toggle" data-target="pfRepeatBodyWrap" aria-expanded="false">Mostrar IDs</button></div></div>
+      <div id="pfRepeatBodyWrap" class="pf-collapsed-body" hidden><div class="table-scroll pf-scroll"><table class="pf-table">
+        <thead><tr><th>ID do pacote</th><th>Primeira ocorrência</th><th>Ocorrências encontradas</th><th>Detalhes das ocorrências</th><th></th></tr></thead>
+        <tbody id="pfRepeatBody"></tbody>
+      </table></div></div>
     </div>
   </div>
 
@@ -334,8 +337,8 @@
         <h3>3) Como o sistema organiza</h3>
         <ul class="pf-bullets">
           <li><strong>Uma planilha = uma quinzena.</strong> A 1ª quinzena (dias 1 a 15) e a 2ª (dias 16 ao fim) ficam separadas.</li>
-          <li><strong>Duas planilhas na mesma quinzena:</strong> pode anexar as duas; os valores são somados naquela quinzena.</li>
-          <li><strong>ID repetido:</strong> se um pacote voltar em outra quinzena ou mês, ele fica somente na primeira ocorrência e aparece no aviso <strong>IDs reincidentes</strong> para auditoria.</li>
+          <li><strong>Duas planilhas na mesma quinzena:</strong> pode anexar as duas; IDs iguais são consolidados para não duplicar o valor. A comparação é feita entre o total da 1ª e o total da 2ª quinzena.</li>
+          <li><strong>ID repetido:</strong> se voltar com o mesmo detalhe, a segunda ocorrência é retirada da soma para não duplicar o valor; se o detalhe mudar, ela permanece. O motivo fica disponível em <strong>IDs reincidentes</strong>.</li>
           <li><strong>Excluir:</strong> use a lixeira na lista de planilhas importadas. O restante do período não é afetado.</li>
           <li><strong>Nome diferente, conteúdo igual:</strong> o reconhecimento é pela aba <code>Lost pack</code>, não pelo nome do arquivo.</li>
           <li><strong>Base e regional:</strong> a base vem da coluna <code>Bases</code> e a regional do prefixo (SES/EES/EMB... = ES, SMG/EMG = MG, SBA = BA, SRJ/ERJ = RJ, SSP = SP).</li>

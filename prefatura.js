@@ -16,6 +16,7 @@
 
   var state = {
     imports: [],
+    rawEntries: [],
     entries: [],
     repeats: [],
     nameRefs: new Map(),
@@ -36,7 +37,8 @@
     compRows: [],
     compMonths: [],
     compSignature: '',
-    compVisibleLimit: 500
+    compVisibleLimit: 500,
+    showOriginalValue: false
   };
   var charts = {};
   var driverMapCache = null;
@@ -161,6 +163,25 @@
     if (!p.year || !p.month) return key;
     return (p.q === 1 ? '1ª' : '2ª') + ' quinzena · ' + MONTH_ABBR[p.month - 1] + '/' + p.year;
   }
+  function excludedReasonText(keys) {
+    var allowed = keys ? new Set(keys) : null, groups = new Map();
+    state.repeats.forEach(function (repeat) {
+      var first = repeat.occurrences[0];
+      if (!first) return;
+      repeat.occurrences.forEach(function (occurrence) {
+        if (!occurrence.repeatExcluded || (allowed && !allowed.has(occurrence.q))) return;
+        var firstParts = qParts(first.q), monthKey = firstParts.year + '-' + pad2(firstParts.month);
+        var group = groups.get(monthKey) || { year: firstParts.year, month: firstParts.month, qs: new Set() };
+        group.qs.add(firstParts.q);
+        groups.set(monthKey, group);
+      });
+    });
+    return Array.from(groups.values()).sort(function (a, b) { return (a.year - b.year) || (a.month - b.month); }).map(function (group) {
+      var qs = Array.from(group.qs).sort();
+      var qText = qs.length > 1 ? '1ª ou 2ª quinzena' : (qs[0] === 2 ? '2ª quinzena' : '1ª quinzena');
+      return qText + ' do mês anterior (' + MONTHS[group.month - 1].toUpperCase() + ')';
+    }).join(' e ');
+  }
   function qShort(key) {
     var p = qParts(key);
     return (p.q === 1 ? '1ªQ' : '2ªQ') + ' ' + MONTH_ABBR[p.month - 1] + '/' + String(p.year).slice(2);
@@ -219,7 +240,10 @@
   }
   function quinzenaFromText(text) {
     var t = normKey(text);
-    var m = t.match(/(?:^|[^0-9])([12])\s*(?:a|o|º|ª)?\s*(?:q\b|quinzena)/);
+    /* Os arquivos reais usam formatos como "1º-quinzen...", "1Q" e
+       "2ª quinzena". Aceitar pontuação e o início de "quinzena" evita
+       cair silenciosamente na 1ª quinzena. */
+    var m = t.match(/(?:^|[^0-9])([12])\s*(?:a|o|º|ª)?\s*[-_.:\/]?\s*(?:q\b|quinzen)/);
     if (m) return +m[1];
     m = t.match(/q\s*([12])\b/);
     if (m) return +m[1];
@@ -319,8 +343,11 @@
     var name = normKey(entry.packageName || '');
     return name && name !== '—' ? 'name:' + name : '';
   }
+  function entryDetailKey(entry) {
+    return normKey(entry && (entry.description || entry.packageName || entry.pkg || ''));
+  }
   function mergeDuplicateEntries(entries) {
-    var merged = [], byKey = new Map(), repeatMap = new Map();
+    var merged = [], byKey = new Map(), firstByPackage = new Map(), repeatMap = new Map();
     var ordered = entries.slice().sort(function (a, b) {
       var aq = qParts(a.q), bq = qParts(b.q);
       return (aq.year - bq.year) || (aq.month - bq.month) || (aq.q - bq.q) ||
@@ -332,23 +359,43 @@
       /* Sem identificador confiável, não deduplicar: duas linhas sem ID podem
          ser pacotes diferentes. A chave é global para capturar reincidência
          entre meses diferentes, não apenas entre 1Q e 2Q. */
-      var key = packageKey;
+      /* Duas planilhas da mesma quinzena podem ser cópias do mesmo relatório:
+         consolidar nesse escopo impede somar o mesmo pacote duas vezes. Mas
+         1Q e 2Q são períodos diferentes e precisam continuar separados para
+         a comparação; por isso a chave de contabilização inclui a quinzena. */
+      var countKey = packageKey ? String(entry.q || '') + '|' + packageKey : '';
+      var key = countKey;
       if (!key) { merged.push(entry); return; }
       var index = byKey.get(key);
       if (index == null) {
+        /* A mesma ID em outra quinzena continua contabilizada no novo período,
+           mas é registrada como reincidente para auditoria. */
+        var previous = firstByPackage.get(packageKey);
+        if (previous && previous.q !== entry.q) {
+          var crossQRepeat = repeatMap.get(packageKey);
+          if (!crossQRepeat) {
+            crossQRepeat = { key: entry.packageNumber || entry.pkg || packageKey.replace(/^id:/, ''), first: previous, occurrences: [previous] };
+            repeatMap.set(packageKey, crossQRepeat);
+          }
+          var sameDetail = entryDetailKey(previous) && entryDetailKey(previous) === entryDetailKey(entry);
+          if (sameDetail) {
+            entry.repeatExcluded = true;
+            entry.repeatReason = 'ID repetido com o mesmo detalhe da primeira ocorrência; o valor foi retirado da soma para não duplicar a cobrança.';
+          } else {
+            entry.repeatReason = 'ID repetido, mas o detalhe mudou; o valor foi mantido na nova quinzena.';
+          }
+          crossQRepeat.occurrences.push(entry);
+          if (sameDetail) return;
+        } else if (!previous) {
+          firstByPackage.set(packageKey, entry);
+        }
         byKey.set(key, merged.length);
         merged.push(entry);
         return;
       }
       var first = merged[index];
-      var repeat = repeatMap.get(key);
-      if (!repeat) {
-        repeat = { key: entry.packageNumber || entry.pkg || key.replace(/^id:/, ''), first: first, occurrences: [first] };
-        repeatMap.set(key, repeat);
-      }
-      repeat.occurrences.push(entry);
-      /* A primeira ocorrência continua sendo a única contabilizada. As linhas
-         seguintes só completam campos que estejam ausentes nela. */
+      /* Cópia da mesma ID na mesma quinzena: contabiliza uma vez e apenas
+         completa os campos que estiverem ausentes na primeira linha. */
       first.base = mergeEntryField(first.base, entry.base);
       first.baseName = mergeEntryField(first.baseName, entry.baseName);
       first.regional = mergeEntryField(first.regional, entry.regional);
@@ -409,6 +456,7 @@
         });
       });
     });
+    state.rawEntries = out.slice();
     var consolidated = mergeDuplicateEntries(out);
     state.entries = consolidated.entries;
     state.repeats = consolidated.repeats;
@@ -437,11 +485,11 @@
     if (start < 0) return state.keys.slice(0, i0);
     return state.keys.slice(start, i0);
   }
-  function baseFilters(keys) {
+  function baseFilters(keys, source) {
     var set = new Set(keys);
     var f = state.filters;
     var search = normKey(f.search);
-    return state.entries.filter(function (e) {
+    return (source || state.entries).filter(function (e) {
       if (!set.has(e.q)) return false;
       if (f.regional !== 'TODOS' && e.regional !== f.regional) return false;
       if (f.base !== 'TODAS' && e.base !== f.base) return false;
@@ -455,26 +503,42 @@
   }
   function filteredEntries() { return baseFilters(activeKeys()); }
   function previousEntries() { return baseFilters(previousKeys()); }
+  function originalEntries() { return baseFilters(activeKeys(), state.rawEntries); }
   function sumValue(list) { return list.reduce(function (a, e) { return a + e.value; }, 0); }
 
   function renderRepeatAlert() {
-    var box = $('pfRepeatAlert'), body = $('pfRepeatBody');
+    var box = $('pfRepeatAlert'), body = $('pfRepeatBody'), valueBox = $('pfValueReasonAlert'), valueBody = $('pfValueReasonBody');
     if (!box || !body) return;
     box.hidden = !state.repeats.length;
+    if (valueBox) valueBox.hidden = true;
     if (!state.repeats.length) return;
     var repeatedOccurrences = state.repeats.reduce(function (total, repeat) { return total + repeat.occurrences.length - 1; }, 0);
-    $('pfRepeatCount').textContent = fmtInt(state.repeats.length) + ' ID(s) · ' + fmtInt(repeatedOccurrences) + ' repetição(ões)';
+    var excludedOccurrences = state.repeats.reduce(function (total, repeat) { return total + repeat.occurrences.filter(function (occurrence) { return occurrence.repeatExcluded; }).length; }, 0);
+    $('pfRepeatCount').textContent = fmtInt(state.repeats.length) + ' ID(s) · ' + fmtInt(repeatedOccurrences) + ' repetição(ões)' + (excludedOccurrences ? ' · ' + fmtInt(excludedOccurrences) + ' valor(es) excluído(s)' : '');
     body.innerHTML = state.repeats.slice().sort(function (a, b) { return String(a.firstQ).localeCompare(String(b.firstQ)); }).map(function (repeat) {
       var first = repeat.occurrences[0];
       var ref = state.nameRefs.get(compPackageKey(repeat.key)) || {};
       var details = repeat.occurrences.map(function (occurrence, index) {
-        return '<div><strong>' + (index === 0 ? 'Primeira: ' : 'Repetiu: ') + esc(qLabel(occurrence.q)) + '</strong> · motorista: ' + esc(meaningfulDriver(occurrence.driver) ? occurrence.driver : (ref.driver || 'NÃO INFORMADO')) + ' · base: ' + esc(meaningfulName(occurrence.base) ? occurrence.base : (ref.base || 'SEM BASE')) + ' · ' + fmtBRL(occurrence.value) + '</div>';
+        var reason = occurrence.repeatReason || (index === 0 ? 'Primeira ocorrência; entra normalmente na soma.' : 'Reincidência sem regra de exclusão.');
+        var status = occurrence.repeatExcluded ? ' · <span class="pf-repeat-excluded">não entra na soma</span>' : '';
+        return '<div><strong>' + (index === 0 ? 'Primeira: ' : 'Repetiu: ') + esc(qLabel(occurrence.q)) + '</strong> · motorista: ' + esc(meaningfulDriver(occurrence.driver) ? occurrence.driver : (ref.driver || 'NÃO INFORMADO')) + ' · base: ' + esc(meaningfulName(occurrence.base) ? occurrence.base : (ref.base || 'SEM BASE')) + ' · ' + fmtBRL(occurrence.value) + status + '<details class="pf-repeat-explanation"><summary>Por que este valor?</summary><span>' + esc(reason) + '</span></details></div>';
       }).join('');
       return '<tr><td><button type="button" class="btn-reset pf-repeat-search" data-repeat-id="' + esc(repeat.key) + '"><strong>' + esc(repeat.key) + '</strong></button></td>' +
         '<td>' + esc(qLabel(first.q)) + '<br><span class="dim">' + fmtBRL(first.value) + '</span></td>' +
         '<td class="num">' + fmtInt(repeat.occurrences.length) + '</td><td class="pf-repeat-details">' + details + '</td>' +
         '<td><button type="button" class="btn-reset pf-repeat-search" data-repeat-id="' + esc(repeat.key) + '">Ver no Motoristas</button></td></tr>';
     }).join('');
+    if (valueBox && valueBody && excludedOccurrences) {
+      valueBox.hidden = false;
+      valueBody.innerHTML = '<p class="pf-value-reason-intro"><strong>IDs que se encontram na ' + esc(excludedReasonText()) + '.</strong> Eles foram identificados novamente com as mesmas informações e, por isso, o valor repetido não entra no total corrigido.</p>' + state.repeats.map(function (repeat) {
+        var excluded = repeat.occurrences.filter(function (occurrence) { return occurrence.repeatExcluded; });
+        if (!excluded.length) return '';
+        return excluded.map(function (occurrence) {
+          var reason = occurrence.repeatReason || 'ID e detalhe iguais à primeira ocorrência.';
+          return '<div class="pf-value-reason-line"><strong>ID ' + esc(repeat.key) + '</strong> · ' + esc(qLabel(occurrence.q)) + ' · valor retirado: <b>' + fmtBRL(occurrence.value) + '</b><details class="pf-repeat-explanation"><summary>Ver motivo</summary><span>' + esc(reason) + '</span></details></div>';
+        }).join('');
+      }).join('');
+    }
   }
 
   function groupBy(list, keyFn, labelFn) {
@@ -648,14 +712,30 @@
   /* ------------------------------------------------------------ visão geral */
   function renderGeral() {
     var list = filteredEntries();
+    var originalList = originalEntries();
     var prev = previousEntries();
     var total = sumValue(list);
+    var originalTotal = sumValue(originalList);
+    var excludedValue = originalTotal - total;
     var prevTotal = sumValue(prev);
     var drivers = new Set(list.map(function (e) { return e.driverKey; }));
     var bases = new Set(list.map(function (e) { return e.base; }));
     var qs = activeKeys();
 
-    $('pfKpiValor').textContent = fmtBRL(total);
+    var valueEl = $('pfKpiValor'), eye = $('pfToggleOriginalValue'), reasonEl = $('pfKpiValorReason');
+    var showingOriginal = !!state.showOriginalValue;
+    valueEl.textContent = fmtBRL(showingOriginal ? originalTotal : total);
+    if (eye) {
+      eye.classList.toggle('is-original', showingOriginal);
+      eye.setAttribute('aria-label', showingOriginal ? 'Voltar para o valor corrigido' : 'Ver valor original da planilha');
+      eye.title = showingOriginal ? 'Voltar para o valor corrigido' : 'Ver valor original da planilha';
+      eye.innerHTML = showingOriginal ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7a15 15 0 0 1-2.8 4.3M6.3 6.3C4.4 7.7 3 10 2.5 12c1 2.5 4.5 7 9.5 7 1.3 0 2.5-.3 3.6-.8"/></svg>' : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+    }
+    var activeReason = excludedReasonText(activeKeys());
+    if (reasonEl) {
+      reasonEl.hidden = !(excludedValue > 0.005 && activeReason);
+      reasonEl.textContent = activeReason ? 'VALOR ABAIXO POR MOTIVO DE: IDs que se encontram na ' + activeReason + '.' : '';
+    }
     $('pfKpiPacotes').textContent = fmtInt(list.length);
     $('pfKpiBases').textContent = fmtInt(bases.size);
     $('pfKpiMotoristas').textContent = fmtInt(drivers.size);
@@ -1731,6 +1811,10 @@
       b.addEventListener('click', function () { setPage(b.dataset.page); });
     });
     $('pfEmptyGo').addEventListener('click', function () { setPage('importar'); });
+    $('pfToggleOriginalValue').addEventListener('click', function () {
+      state.showOriginalValue = !state.showOriginalValue;
+      renderGeral();
+    });
 
     $('pfFrom').addEventListener('change', function () {
       state.filters.from = this.value;
@@ -1778,6 +1862,17 @@
 
     /* cliques nas tabelas */
     document.addEventListener('click', function (ev) {
+      var toggle = ev.target.closest ? ev.target.closest('.pf-repeat-toggle') : null;
+      if (toggle) {
+        ev.preventDefault();
+        var target = $(toggle.dataset.target);
+        if (!target) return;
+        var open = target.hidden;
+        target.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.textContent = open ? (toggle.dataset.target === 'pfRepeatBodyWrap' ? 'Minimizar IDs' : 'Ocultar explicação') : (toggle.dataset.target === 'pfRepeatBodyWrap' ? 'Mostrar IDs' : 'Mostrar explicação');
+        return;
+      }
       var repeatButton = ev.target.closest ? ev.target.closest('[data-repeat-id]') : null;
       if (repeatButton) {
         ev.preventDefault();
