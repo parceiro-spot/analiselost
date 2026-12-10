@@ -268,6 +268,9 @@
     });
     return pfDbPromise;
   }
+  function importNameKey(name) {
+    return normKey(name).replace(/\.(xlsx|xlsm|xls)$/i, '').replace(/(\s*\(\d+\)|_+\d+_+)\s*$/g, '').replace(/[_\s]+/g, ' ').trim();
+  }
   function normalizeImport(raw) {
     var rows = Array.isArray(raw.rows) ? raw.rows : [];
     return {
@@ -516,12 +519,10 @@
     });
     var seen = new Set(), out = [];
     ordered.forEach(function (entry) {
-      var pk = entryPackageKey(entry);
-      if (pk) {
-        var k = String(entry.q || '') + '|' + pk;
-        if (seen.has(k)) return;
-        seen.add(k);
-      }
+      var pk = entryPackageKey(entry) || ('row:' + [entry.base, entry.route, entry.driverKey, entry.description, entry.value].map(normKey).join('|'));
+      var k = String(entry.q || '') + '|' + pk;
+      if (seen.has(k)) return;
+      seen.add(k);
       out.push(entry);
     });
     return baseFilters(activeKeys(), out);
@@ -1630,7 +1631,13 @@
               var key = segment.key;
               var total = segment.rows.reduce(function (a, r) { return a + (Number(r[4]) || 0); }, 0);
               var segmentFileName = segments.length > 1 ? file.name + ' · ' + qLabel(key) : file.name;
-              var existing = state.imports.find(function (i) { return i.fileName === segmentFileName && i.quinzena === key; });
+              var wantedName = importNameKey(segmentFileName);
+              /* mesma planilha reenviada (mesmo nome) substitui a antiga, mesmo que
+                 a quinzena detectada tenha mudado; duplicatas antigas são removidas */
+              var sameName = state.imports.filter(function (i) { return importNameKey(i.fileName) === wantedName; });
+              var existing = sameName.find(function (i) { return i.quinzena === key; }) || sameName[0] || null;
+              state.imports = state.imports.filter(function (i) { return i === existing || sameName.indexOf(i) < 0; });
+              if (existing) existing.quinzena = key;
               if (existing) {
                 existing.rows = segment.rows;
                 existing.total = total;
