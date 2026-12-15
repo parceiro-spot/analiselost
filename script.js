@@ -61,6 +61,12 @@ let regionalSearch='';
 let regionalHistoryValueSearch='';
 let regionalHistoryActiveEntries=[];
 let regionalHistoryValueSort='date';
+let regionalHistoryIndexSource=null;
+let regionalHistoryIndexKey='';
+let regionalHistoryIndex=[];
+let regionalHistoryBaseQuery='';
+let regionalHistoryBaseEntries=null;
+let regionalHistoryBaseMatches=[];
 let regionalBaseBucket='TODOS';
 let regionalAgeFilter='TODOS';
 let selectedImportId=null;
@@ -2870,26 +2876,35 @@ function regionalValueFilterMatches(value,query){
   const hasCents=/[,.]\d{1,2}$/.test(raw);
   return hasCents?Math.abs(actual-target)<0.005:actual>=target;
 }
-function regionalHistoricalMatches(query,activeEntries){
-  const q=String(query||'').trim(); if(!q)return [];
-  const activeKeys=new Set((activeEntries||[]).map(e=>normalizePackageKey(e.pacote)).filter(Boolean)), found=new Map();
+function getRegionalHistoryIndex(){
+  const key=String(IMPORTS.length)+'|'+IMPORTS.map(imp=>String(imp.savedAt||imp.importDate||'')).join('|');
+  if(regionalHistoryIndexSource===IMPORTS&&regionalHistoryIndexKey===key)return regionalHistoryIndex;
+  regionalHistoryIndexSource=IMPORTS; regionalHistoryIndexKey=key; regionalHistoryIndex=[];
   IMPORTS.forEach(imp=>{
     const date=String(imp.importDate||'').slice(0,10), turno=imp.turno==='Tarde'?'Tarde':'Manhã';
     const order=date+'|'+(turno==='Tarde'?'1':'0')+'|'+String(imp.savedAt||'');
     (imp.entries||[]).forEach(e=>{
-      const key=normalizePackageKey(e.pacote); if(!key||activeKeys.has(key))return;
+      const key=normalizePackageKey(e.pacote); if(!key)return;
       const driver=getDriverName(e.driverId);
-      if(!regionalSearchMatches([e.pacote,e.driverId,driver,e.rota,e.base,e.produto,e.motivo,e.valor,fmtBRL(Number(e.valor)||0)],q))return;
-      const previous=found.get(key);
-      if(!previous||order>=previous._historyOrder)found.set(key,{...e,_historyDate:date,_historyTurno:turno,_historyOrder:order});
+      regionalHistoryIndex.push({entry:e,key,order,date,turno,search:regionalSearchFold([e.pacote,e.driverId,driver,e.rota,e.base,e.produto,e.motivo,e.valor,fmtBRL(Number(e.valor)||0)].join(' '))});
     });
+  });
+  return regionalHistoryIndex;
+}
+function regionalHistoricalMatches(query,activeEntries){
+  const q=String(query||'').trim(); if(!q)return [];
+  const activeKeys=new Set((activeEntries||[]).map(e=>normalizePackageKey(e.pacote)).filter(Boolean)), found=new Map(), terms=regionalSearchTerms(q);
+  getRegionalHistoryIndex().forEach(item=>{
+    if(activeKeys.has(item.key)||!terms.every(term=>item.search.includes(term)))return;
+    const previous=found.get(item.key);
+    if(!previous||item.order>=previous._historyOrder)found.set(item.key,{...item.entry,_historyDate:item.date,_historyTurno:item.turno,_historyOrder:item.order});
   });
   return Array.from(found.values()).sort((a,b)=>b._historyOrder.localeCompare(a._historyOrder)||String(a.pacote).localeCompare(String(b.pacote)));
 }
 function renderRegionalHistoricalMatches(query,activeEntries){
   if(!String(query||'').trim())return '';
   regionalHistoryActiveEntries=activeEntries||[];
-  const allMatches=regionalHistoricalMatches(query,activeEntries);
+  const allMatches=regionalHistoryBaseQuery===query&&regionalHistoryBaseEntries===activeEntries?regionalHistoryBaseMatches:(regionalHistoryBaseQuery=query,regionalHistoryBaseEntries=activeEntries,regionalHistoryBaseMatches=regionalHistoricalMatches(query,activeEntries));
   const filteredMatches=regionalHistoryValueSearch.trim()?allMatches.filter(e=>regionalValueFilterMatches(e.valor,regionalHistoryValueSearch)):allMatches;
   const matches=regionalHistoryValueSort==='desc'?filteredMatches.slice().sort((a,b)=>(Number(b.valor)||0)-(Number(a.valor)||0)||b._historyOrder.localeCompare(a._historyOrder)):regionalHistoryValueSort==='asc'?filteredMatches.slice().sort((a,b)=>(Number(a.valor)||0)-(Number(b.valor)||0)||b._historyOrder.localeCompare(a._historyOrder)):filteredMatches;
   const shown=matches;
@@ -3019,7 +3034,7 @@ function bindRegMetaToggle(){
     const box=b.querySelector('.meta-capture-box'); if(box) box.textContent=on?'✓':'';
   });
 }
-const renderRegionalSearchDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalSearch',regionalSearch.length);},160);
+const renderRegionalSearchDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalSearch',regionalSearch.length);},260);
 function bindRegionalHistoryValueInput(){
   const input=document.getElementById('regionalHistoryValueSearch');
   if(input)input.addEventListener('input',()=>{regionalHistoryValueSearch=input.value;renderRegionalHistoryValueDebounced();});
