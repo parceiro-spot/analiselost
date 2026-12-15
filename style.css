@@ -603,6 +603,9 @@ footer{text-align:center;padding:36px 20px 10px;color:var(--text-muted);font-siz
 .regional-history-table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px}
 .regional-history-table th,.regional-history-table td{padding:8px 9px;text-align:left;border-bottom:1px solid var(--border-color);white-space:nowrap}
 .regional-history-table th{position:sticky;top:0;background:var(--bg-card);color:var(--text-primary);font-size:10px;text-transform:uppercase;z-index:1}
+.regional-history-sort{border:0;padding:0;background:transparent;color:inherit;font:inherit;font-weight:900;text-transform:inherit;cursor:pointer}
+.regional-history-sort span{display:inline-block;margin-left:3px;color:var(--spot-green);font-size:12px}
+.regional-history-sort:hover{color:var(--spot-green)}
 .regional-history-table td{color:var(--text-primary);font-weight:600}
 .regional-history-table tr.regional-history-completed{opacity:.86}
 .regional-history-value{font-weight:900!important}

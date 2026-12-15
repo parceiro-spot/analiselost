@@ -60,6 +60,7 @@ let lostRouteDay='';
 let regionalSearch='';
 let regionalHistoryValueSearch='';
 let regionalHistoryActiveEntries=[];
+let regionalHistoryValueSort='date';
 let regionalBaseBucket='TODOS';
 let regionalAgeFilter='TODOS';
 let selectedImportId=null;
@@ -2889,7 +2890,8 @@ function renderRegionalHistoricalMatches(query,activeEntries){
   if(!String(query||'').trim())return '';
   regionalHistoryActiveEntries=activeEntries||[];
   const allMatches=regionalHistoricalMatches(query,activeEntries);
-  const matches=regionalHistoryValueSearch.trim()?allMatches.filter(e=>regionalValueFilterMatches(e.valor,regionalHistoryValueSearch)):allMatches;
+  const filteredMatches=regionalHistoryValueSearch.trim()?allMatches.filter(e=>regionalValueFilterMatches(e.valor,regionalHistoryValueSearch)):allMatches;
+  const matches=regionalHistoryValueSort==='desc'?filteredMatches.slice().sort((a,b)=>(Number(b.valor)||0)-(Number(a.valor)||0)||b._historyOrder.localeCompare(a._historyOrder)):regionalHistoryValueSort==='asc'?filteredMatches.slice().sort((a,b)=>(Number(a.valor)||0)-(Number(b.valor)||0)||b._historyOrder.localeCompare(a._historyOrder)):filteredMatches;
   const shown=matches;
   const rows=shown.map(e=>{
     const detail=[e.produto,e.motivo].filter(Boolean).map(v=>String(v).trim()).filter(Boolean).join(' · ')||'—';
@@ -2897,7 +2899,8 @@ function renderRegionalHistoricalMatches(query,activeEntries){
     const value=Number(e.valor)||0, valueClass=value<=500?'value-blue':value<=800?'value-yellow':value<=1000?'value-orange':'value-red';
     return '<tr class="regional-history-completed regional-history-clickable" data-history-package="'+escHtml(e.pacote||'')+'" title="Clique para ver os detalhes deste pacote finalizado"><td><strong>'+escHtml(e.pacote||'—')+'</strong></td><td>'+escHtml(getDriverName(e.driverId))+'</td><td>'+escHtml(e.rota||'—')+'</td><td>'+escHtml(e.base||'—')+'</td><td class="ellipsis" title="'+escHtml(detail)+'">'+escHtml(resumo(detail,72))+'</td><td class="regional-history-value '+valueClass+'">'+fmtBRL(value)+'</td><td>'+date+' · '+escHtml(e._historyTurno||'')+'</td><td><span class="regional-history-status">JÁ FINALIZADO</span></td></tr>';
   }).join('');
-  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(regionalHistoryValueSearch.trim()?' · filtro de valor aplicado':'')+'</span><label class="regional-history-value-search"><span>Filtrar valor</span><input id="regionalHistoryValueSearch" type="search" value="'+escHtml(regionalHistoryValueSearch)+'" placeholder="900 = a partir · 910,81 = exato" autocomplete="off"></label><button type="button" class="mini-camera regional-history-print no-copy-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th>Valor</th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente aos filtros informados.</div>')+'</section>';
+  const sortIcon=regionalHistoryValueSort==='desc'?'↓':regionalHistoryValueSort==='asc'?'↑':'↕';
+  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(regionalHistoryValueSearch.trim()?' · filtro de valor aplicado':'')+'</span><label class="regional-history-value-search"><span>Filtrar valor</span><input id="regionalHistoryValueSearch" type="search" value="'+escHtml(regionalHistoryValueSearch)+'" placeholder="900 = a partir · 910,81 = exato" autocomplete="off"></label><button type="button" class="mini-camera regional-history-print no-copy-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th><button type="button" class="regional-history-sort" id="regionalHistoryValueSort" title="Ordenar valor: maior, menor ou voltar à ordem por data">Valor <span>'+sortIcon+'</span></button></th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente aos filtros informados.</div>')+'</section>';
 }
 document.addEventListener('click',function(e){
   const btn=e.target.closest('#btnPrintRegionalHistory');
@@ -2906,6 +2909,14 @@ document.addEventListener('click',function(e){
   captureDashboardElement('#regionalHistoryPanel','historico-pacotes-finalizados');
 });
 document.addEventListener('click',function(e){
+  const sort=e.target.closest('#regionalHistoryValueSort');
+  if(sort){
+    e.preventDefault();
+    e.stopPropagation();
+    regionalHistoryValueSort=regionalHistoryValueSort==='date'?'desc':regionalHistoryValueSort==='desc'?'asc':'date';
+    refreshRegionalHistoryPanel();
+    return;
+  }
   const row=e.target.closest('.regional-history-clickable[data-history-package]');
   if(!row)return;
   const pacote=normalizePackageKey(row.dataset.historyPackage||'');
@@ -3013,11 +3024,14 @@ function bindRegionalHistoryValueInput(){
   const input=document.getElementById('regionalHistoryValueSearch');
   if(input)input.addEventListener('input',()=>{regionalHistoryValueSearch=input.value;renderRegionalHistoryValueDebounced();});
 }
-const renderRegionalHistoryValueDebounced=debounceFn(()=>{
+function refreshRegionalHistoryPanel(){
   const panel=document.getElementById('regionalHistoryPanel');
   if(!panel)return;
   panel.outerHTML=renderRegionalHistoricalMatches(regionalSearch,regionalHistoryActiveEntries);
   bindRegionalHistoryValueInput();
+}
+const renderRegionalHistoryValueDebounced=debounceFn(()=>{
+  refreshRegionalHistoryPanel();
   restoreSearchFocus('regionalHistoryValueSearch',regionalHistoryValueSearch.length);
 },100);
 function renderRegionalPage(){
@@ -3042,7 +3056,7 @@ function renderRegionalPage(){
     html+='</div>';
     content.innerHTML=html+renderRegionalHistoricalMatches(query,activeEntries);
     content.querySelectorAll('[data-regional-age]').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();regionalAgeFilter=btn.dataset.regionalAge;renderRegionalPage();}));
-    const searchInput=document.getElementById('regionalSearch'); if(searchInput){searchInput.addEventListener('input',()=>{regionalSearch=searchInput.value;renderRegionalSearchDebounced();});}
+    const searchInput=document.getElementById('regionalSearch'); if(searchInput){searchInput.addEventListener('input',()=>{regionalSearch=searchInput.value;regionalHistoryValueSort='date';renderRegionalSearchDebounced();});}
     bindRegionalHistoryValueInput();
     content.querySelectorAll('.regional-justified-btn').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();const r=btn.dataset.regJust;const entries=r==='TODAS'?visibleEntries:(activeData[r]?.entries||[]);const label=r==='TODAS'?'Todas as bases':(REGIONAL_LABELS[r]||r);openOverlayEntries('Justificados · '+label,'',entries,'TODOS');overlayCtx.period='JUSTIFICADOS';renderOverlayBody();}));
     content.querySelectorAll('.regional-card').forEach(c=>c.addEventListener('click', ()=>{ regionalNav={level:'bases',regional:c.dataset.r}; renderRegionalPage(); }));
