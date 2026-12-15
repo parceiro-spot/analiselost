@@ -595,6 +595,9 @@ footer{text-align:center;padding:36px 20px 10px;color:var(--text-muted);font-siz
 .regional-history-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .regional-history-head h3{margin:0;font-size:13px;color:var(--text-primary)}
 .regional-history-head p{margin:4px 0 0;font-size:11px;color:var(--text-secondary)}
+.regional-history-value-search{display:inline-flex;align-items:center;gap:7px;margin-top:0;color:var(--text-muted);font-size:10px;font-weight:700}
+.regional-history-value-search input{width:145px;padding:6px 8px;border:1px solid var(--border-color);border-radius:6px;outline:0;background:var(--bg-main);color:var(--text-primary);font:inherit;font-weight:500}
+.regional-history-value-search input:focus{border-color:var(--spot-green)}
 .regional-history-count{font-size:11px;color:var(--text-muted);font-weight:700}
 .regional-history-scroll{max-height:410px;overflow:auto}
 .regional-history-table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px}

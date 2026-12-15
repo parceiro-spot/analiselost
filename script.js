@@ -58,6 +58,7 @@ let lostRouteNav={level:'list', regional:null};
 let lostRouteSearch='';
 let lostRouteDay='';
 let regionalSearch='';
+let regionalHistoryValueSearch='';
 let regionalBaseBucket='TODOS';
 let regionalAgeFilter='TODOS';
 let selectedImportId=null;
@@ -1551,6 +1552,8 @@ function prepareCaptureClone(doc,selector){
     doc.querySelectorAll('.copy-print-btn').forEach(n=>n.remove());
     /* Botões Ocultar / painel de bases ocultas são só da tela, não saem no print. */
     doc.querySelectorAll('.offender-hide-btn,.rev-hide-btn,.offender-hidden-panel,.rev-hidden-panel,.rev-actions-col').forEach(n=>n.remove());
+    /* No histórico, a tabela inteira entra no print; a rolagem fica apenas na tela. */
+    if(selector==='#regionalHistoryPanel') doc.querySelectorAll('.regional-history-scroll').forEach(n=>{n.style.maxHeight='none';n.style.height='auto';n.style.overflow='visible';});
     if(!regMetaCaptureOn()) doc.querySelectorAll('.reg-meta').forEach(n=>n.remove());
     else doc.querySelectorAll('.reg-meta-extra').forEach(n=>n.remove());
     doc.querySelectorAll('.offenders-row').forEach(row=>{
@@ -2855,8 +2858,18 @@ function openLostRoutesOverlay(base,rows,parent){
 
 /* ===== REGIONAL E BASE ===== */
 function regionalSearchFold(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();}
+function regionalSearchTerms(query){return regionalSearchFold(query).trim().split(/\s+/).filter(Boolean);}
+function regionalSearchMatches(fields,query){const terms=regionalSearchTerms(query);if(!terms.length)return false;const haystack=fields.map(regionalSearchFold).join(' ');return terms.every(term=>haystack.includes(term));}
+function regionalValueFilterMatches(value,query){
+  const raw=String(query||'').trim().replace(/^R\$\s*/i,'').replace(/\s+/g,'');
+  if(!raw)return true;
+  const target=parseBRNumber(raw), actual=Number(value)||0;
+  if(!Number.isFinite(target))return regionalSearchMatches([value,fmtBRL(actual)],query);
+  const hasCents=/[,.]\d{1,2}$/.test(raw);
+  return hasCents?Math.abs(actual-target)<0.005:actual>=target;
+}
 function regionalHistoricalMatches(query,activeEntries){
-  const q=regionalSearchFold(query).trim(); if(!q)return [];
+  const q=String(query||'').trim(); if(!q)return [];
   const activeKeys=new Set((activeEntries||[]).map(e=>normalizePackageKey(e.pacote)).filter(Boolean)), found=new Map();
   IMPORTS.forEach(imp=>{
     const date=String(imp.importDate||'').slice(0,10), turno=imp.turno==='Tarde'?'Tarde':'Manhã';
@@ -2864,8 +2877,7 @@ function regionalHistoricalMatches(query,activeEntries){
     (imp.entries||[]).forEach(e=>{
       const key=normalizePackageKey(e.pacote); if(!key||activeKeys.has(key))return;
       const driver=getDriverName(e.driverId);
-      const haystack=[e.pacote,e.driverId,driver,e.rota,e.base,e.produto,e.motivo].map(regionalSearchFold).join(' ');
-      if(!haystack.includes(q))return;
+      if(!regionalSearchMatches([e.pacote,e.driverId,driver,e.rota,e.base,e.produto,e.motivo,e.valor,fmtBRL(Number(e.valor)||0)],q))return;
       const previous=found.get(key);
       if(!previous||order>=previous._historyOrder)found.set(key,{...e,_historyDate:date,_historyTurno:turno,_historyOrder:order});
     });
@@ -2874,13 +2886,15 @@ function regionalHistoricalMatches(query,activeEntries){
 }
 function renderRegionalHistoricalMatches(query,activeEntries){
   if(!String(query||'').trim())return '';
-  const matches=regionalHistoricalMatches(query,activeEntries), limit=100, shown=matches.slice(0,limit);
+  const allMatches=regionalHistoricalMatches(query,activeEntries);
+  const matches=regionalHistoryValueSearch.trim()?allMatches.filter(e=>regionalValueFilterMatches(e.valor,regionalHistoryValueSearch)):allMatches;
+  const shown=matches;
   const rows=shown.map(e=>{
     const detail=[e.produto,e.motivo].filter(Boolean).map(v=>String(v).trim()).filter(Boolean).join(' · ')||'—';
     const date=e._historyDate?fmtDateFullBR(new Date(e._historyDate+'T00:00:00')):'—';
     return '<tr class="regional-history-completed regional-history-clickable" data-history-package="'+escHtml(e.pacote||'')+'" title="Clique para ver os detalhes deste pacote finalizado"><td><strong>'+escHtml(e.pacote||'—')+'</strong></td><td>'+escHtml(getDriverName(e.driverId))+'</td><td>'+escHtml(e.rota||'—')+'</td><td>'+escHtml(e.base||'—')+'</td><td class="ellipsis" title="'+escHtml(detail)+'">'+escHtml(resumo(detail,72))+'</td><td class="regional-history-value">'+fmtBRL(Number(e.valor)||0)+'</td><td>'+date+' · '+escHtml(e._historyTurno||'')+'</td><td><span class="regional-history-status">JÁ FINALIZADO</span></td></tr>';
   }).join('');
-  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(matches.length>limit?' · mostrando '+limit:'')+'</span><button type="button" class="mini-camera regional-history-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th>Valor</th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente a “'+escHtml(query)+'”.</div>')+'</section>';
+  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(regionalHistoryValueSearch.trim()?' · filtro de valor aplicado':'')+'</span><label class="regional-history-value-search"><span>Filtrar valor</span><input id="regionalHistoryValueSearch" type="search" value="'+escHtml(regionalHistoryValueSearch)+'" placeholder="900 = a partir · 910,81 = exato" autocomplete="off"></label><button type="button" class="mini-camera regional-history-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th>Valor</th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente aos filtros informados.</div>')+'</section>';
 }
 document.addEventListener('click',function(e){
   const btn=e.target.closest('#btnPrintRegionalHistory');
@@ -2992,19 +3006,20 @@ function bindRegMetaToggle(){
   });
 }
 const renderRegionalSearchDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalSearch',regionalSearch.length);},160);
+const renderRegionalHistoryValueDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalHistoryValueSearch',regionalHistoryValueSearch.length);},160);
 function renderRegionalPage(){
   const crumb=document.getElementById('regionalBreadcrumb'); const content=document.getElementById('regionalContent');
   const activeImp=getSelectedImport();
   const activeEntries=getActiveEntries();
   if(!activeEntries.length){ crumb.innerHTML=''; content.innerHTML='<div class="history-empty" style="padding:40px 0;">Importe uma planilha para ver as regionais.</div>'; return; }
-  const query=regionalSearch.trim().toUpperCase(), foldedQuery=regionalSearchFold(query);
-  const visibleEntries=query?activeEntries.filter(e=>[e.pacote,e.driverId,e.rota,getDriverName(e.driverId)].some(value=>regionalSearchFold(value).includes(foldedQuery))):activeEntries;
+  const query=regionalSearch.trim();
+  const visibleEntries=query?activeEntries.filter(e=>regionalSearchMatches([e.pacote,e.driverId,e.rota,getDriverName(e.driverId),e.base,e.produto,e.motivo,e.valor,fmtBRL(Number(e.valor)||0)],query)):activeEntries;
   const regionalEntries=visibleEntries.filter(e=>regionalAgeMatches(e,regionalAgeFilter));
   const activeData={};
   regionalEntries.forEach(e=>{const regional=regionalFromBasePrefix(e.base)||'OUTROS';if(!activeData[regional])activeData[regional]={entries:[]};activeData[regional].entries.push(e);});
   if(regionalNav.level==='list'){
     const turnosDoDia=activeImp?labelTurnosDoDia(activeImp.importDate):'';
-    crumb.innerHTML='<strong>Todas as regionais</strong><label class="regional-search-box"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="regionalSearch" type="search" value="'+escHtml(regionalSearch)+'" placeholder="Buscar pacote, rota ou motorista (inclui histórico)..." autocomplete="off"></label>'+(activeImp?'<span class="active-planilha-badge" style="margin-left:0;flex:0 1 auto;width:fit-content;"><b>'+(turnosDoDia==='Manhã - Tarde'?'PLANILHAS':'PLANILHA')+'</b> '+activeImp.importDate.split('-').reverse().join('/')+' · '+turnosDoDia+'</span>':'')+regMetaToggleHtml()+'<button type="button" class="mini-camera" id="btnCapturaRegionais" title="Capturar regionais" aria-label="Capturar regionais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button>';
+    crumb.innerHTML='<strong>Todas as regionais</strong><label class="regional-search-box"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="regionalSearch" type="search" value="'+escHtml(regionalSearch)+'" placeholder="Buscar motorista, pacote, valor ou outro dado..." autocomplete="off"></label>'+(activeImp?'<span class="active-planilha-badge" style="margin-left:0;flex:0 1 auto;width:fit-content;"><b>'+(turnosDoDia==='Manhã - Tarde'?'PLANILHAS':'PLANILHA')+'</b> '+activeImp.importDate.split('-').reverse().join('/')+' · '+turnosDoDia+'</span>':'')+regMetaToggleHtml()+'<button type="button" class="mini-camera" id="btnCapturaRegionais" title="Capturar regionais" aria-label="Capturar regionais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button>';
     bindRegMetaToggle(); document.getElementById('btnCapturaRegionais')?.addEventListener('click',()=>captureDashboardElement('#regionalContent','regionais'));
     const metaBL=regMetaBaseline(activeImp);
     const totalVal=regionalEntries.reduce((a,e)=>a+Number(e.valor||0),0);
@@ -3015,6 +3030,7 @@ function renderRegionalPage(){
     content.innerHTML=html+renderRegionalHistoricalMatches(query,activeEntries);
     content.querySelectorAll('[data-regional-age]').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();regionalAgeFilter=btn.dataset.regionalAge;renderRegionalPage();}));
     const searchInput=document.getElementById('regionalSearch'); if(searchInput){searchInput.addEventListener('input',()=>{regionalSearch=searchInput.value;renderRegionalSearchDebounced();});}
+    const historyValueInput=document.getElementById('regionalHistoryValueSearch'); if(historyValueInput){historyValueInput.addEventListener('input',()=>{regionalHistoryValueSearch=historyValueInput.value;renderRegionalHistoryValueDebounced();});}
     content.querySelectorAll('.regional-justified-btn').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();const r=btn.dataset.regJust;const entries=r==='TODAS'?visibleEntries:(activeData[r]?.entries||[]);const label=r==='TODAS'?'Todas as bases':(REGIONAL_LABELS[r]||r);openOverlayEntries('Justificados · '+label,'',entries,'TODOS');overlayCtx.period='JUSTIFICADOS';renderOverlayBody();}));
     content.querySelectorAll('.regional-card').forEach(c=>c.addEventListener('click', ()=>{ regionalNav={level:'bases',regional:c.dataset.r}; renderRegionalPage(); }));
   } else {
