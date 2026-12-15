@@ -59,6 +59,7 @@ let lostRouteSearch='';
 let lostRouteDay='';
 let regionalSearch='';
 let regionalHistoryValueSearch='';
+let regionalHistoryActiveEntries=[];
 let regionalBaseBucket='TODOS';
 let regionalAgeFilter='TODOS';
 let selectedImportId=null;
@@ -2886,15 +2887,17 @@ function regionalHistoricalMatches(query,activeEntries){
 }
 function renderRegionalHistoricalMatches(query,activeEntries){
   if(!String(query||'').trim())return '';
+  regionalHistoryActiveEntries=activeEntries||[];
   const allMatches=regionalHistoricalMatches(query,activeEntries);
   const matches=regionalHistoryValueSearch.trim()?allMatches.filter(e=>regionalValueFilterMatches(e.valor,regionalHistoryValueSearch)):allMatches;
   const shown=matches;
   const rows=shown.map(e=>{
     const detail=[e.produto,e.motivo].filter(Boolean).map(v=>String(v).trim()).filter(Boolean).join(' · ')||'—';
     const date=e._historyDate?fmtDateFullBR(new Date(e._historyDate+'T00:00:00')):'—';
-    return '<tr class="regional-history-completed regional-history-clickable" data-history-package="'+escHtml(e.pacote||'')+'" title="Clique para ver os detalhes deste pacote finalizado"><td><strong>'+escHtml(e.pacote||'—')+'</strong></td><td>'+escHtml(getDriverName(e.driverId))+'</td><td>'+escHtml(e.rota||'—')+'</td><td>'+escHtml(e.base||'—')+'</td><td class="ellipsis" title="'+escHtml(detail)+'">'+escHtml(resumo(detail,72))+'</td><td class="regional-history-value">'+fmtBRL(Number(e.valor)||0)+'</td><td>'+date+' · '+escHtml(e._historyTurno||'')+'</td><td><span class="regional-history-status">JÁ FINALIZADO</span></td></tr>';
+    const value=Number(e.valor)||0, valueClass=value<=500?'value-blue':value<=800?'value-yellow':value<=1000?'value-orange':'value-red';
+    return '<tr class="regional-history-completed regional-history-clickable" data-history-package="'+escHtml(e.pacote||'')+'" title="Clique para ver os detalhes deste pacote finalizado"><td><strong>'+escHtml(e.pacote||'—')+'</strong></td><td>'+escHtml(getDriverName(e.driverId))+'</td><td>'+escHtml(e.rota||'—')+'</td><td>'+escHtml(e.base||'—')+'</td><td class="ellipsis" title="'+escHtml(detail)+'">'+escHtml(resumo(detail,72))+'</td><td class="regional-history-value '+valueClass+'">'+fmtBRL(value)+'</td><td>'+date+' · '+escHtml(e._historyTurno||'')+'</td><td><span class="regional-history-status">JÁ FINALIZADO</span></td></tr>';
   }).join('');
-  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(regionalHistoryValueSearch.trim()?' · filtro de valor aplicado':'')+'</span><label class="regional-history-value-search"><span>Filtrar valor</span><input id="regionalHistoryValueSearch" type="search" value="'+escHtml(regionalHistoryValueSearch)+'" placeholder="900 = a partir · 910,81 = exato" autocomplete="off"></label><button type="button" class="mini-camera regional-history-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th>Valor</th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente aos filtros informados.</div>')+'</section>';
+  return '<section id="regionalHistoryPanel" class="regional-history-panel"><div class="regional-history-head"><div><h3>Histórico · fora da planilha ativa</h3><p>Resultados antigos da busca, separados dos totais atuais. A opacidade indica que o pacote não está na planilha selecionada.</p></div><span class="regional-history-count">'+fmtInt(matches.length)+' registro(s)'+(regionalHistoryValueSearch.trim()?' · filtro de valor aplicado':'')+'</span><label class="regional-history-value-search"><span>Filtrar valor</span><input id="regionalHistoryValueSearch" type="search" value="'+escHtml(regionalHistoryValueSearch)+'" placeholder="900 = a partir · 910,81 = exato" autocomplete="off"></label><button type="button" class="mini-camera regional-history-print no-copy-print" id="btnPrintRegionalHistory" title="Imprimir histórico de pacotes antigos" aria-label="Imprimir histórico de pacotes antigos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1-2h6l1 2"/></svg></button></div>'+(rows?'<div class="regional-history-scroll"><table class="regional-history-table"><thead><tr><th>ID do pacote</th><th>Motorista</th><th>Rota</th><th>Base</th><th>Produto / motivo</th><th>Valor</th><th>Encontrado em</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="regional-history-empty">Nenhum registro anterior correspondente aos filtros informados.</div>')+'</section>';
 }
 document.addEventListener('click',function(e){
   const btn=e.target.closest('#btnPrintRegionalHistory');
@@ -3006,7 +3009,17 @@ function bindRegMetaToggle(){
   });
 }
 const renderRegionalSearchDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalSearch',regionalSearch.length);},160);
-const renderRegionalHistoryValueDebounced=debounceFn(()=>{renderRegionalPage();restoreSearchFocus('regionalHistoryValueSearch',regionalHistoryValueSearch.length);},160);
+function bindRegionalHistoryValueInput(){
+  const input=document.getElementById('regionalHistoryValueSearch');
+  if(input)input.addEventListener('input',()=>{regionalHistoryValueSearch=input.value;renderRegionalHistoryValueDebounced();});
+}
+const renderRegionalHistoryValueDebounced=debounceFn(()=>{
+  const panel=document.getElementById('regionalHistoryPanel');
+  if(!panel)return;
+  panel.outerHTML=renderRegionalHistoricalMatches(regionalSearch,regionalHistoryActiveEntries);
+  bindRegionalHistoryValueInput();
+  restoreSearchFocus('regionalHistoryValueSearch',regionalHistoryValueSearch.length);
+},100);
 function renderRegionalPage(){
   const crumb=document.getElementById('regionalBreadcrumb'); const content=document.getElementById('regionalContent');
   const activeImp=getSelectedImport();
@@ -3030,7 +3043,7 @@ function renderRegionalPage(){
     content.innerHTML=html+renderRegionalHistoricalMatches(query,activeEntries);
     content.querySelectorAll('[data-regional-age]').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();regionalAgeFilter=btn.dataset.regionalAge;renderRegionalPage();}));
     const searchInput=document.getElementById('regionalSearch'); if(searchInput){searchInput.addEventListener('input',()=>{regionalSearch=searchInput.value;renderRegionalSearchDebounced();});}
-    const historyValueInput=document.getElementById('regionalHistoryValueSearch'); if(historyValueInput){historyValueInput.addEventListener('input',()=>{regionalHistoryValueSearch=historyValueInput.value;renderRegionalHistoryValueDebounced();});}
+    bindRegionalHistoryValueInput();
     content.querySelectorAll('.regional-justified-btn').forEach(btn=>btn.addEventListener('click',ev=>{ev.stopPropagation();const r=btn.dataset.regJust;const entries=r==='TODAS'?visibleEntries:(activeData[r]?.entries||[]);const label=r==='TODAS'?'Todas as bases':(REGIONAL_LABELS[r]||r);openOverlayEntries('Justificados · '+label,'',entries,'TODOS');overlayCtx.period='JUSTIFICADOS';renderOverlayBody();}));
     content.querySelectorAll('.regional-card').forEach(c=>c.addEventListener('click', ()=>{ regionalNav={level:'bases',regional:c.dataset.r}; renderRegionalPage(); }));
   } else {
@@ -3135,7 +3148,7 @@ document.getElementById('btnCapturaRevertido')?.addEventListener('click',()=>{ c
   const COPY_ICON='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   function addCopyButtons(root){
     (root||document).querySelectorAll('.mini-camera,.capture-btn').forEach(cam=>{
-      if(cam.classList.contains('copy-print-btn')||cam.nextElementSibling?.classList.contains('copy-print-btn'))return;
+      if(cam.classList.contains('copy-print-btn')||cam.classList.contains('no-copy-print')||cam.nextElementSibling?.classList.contains('copy-print-btn'))return;
       const btn=document.createElement('button');
       btn.type='button';
       btn.className=cam.classList.contains('capture-btn')?'capture-btn copy-print-btn':'mini-camera copy-print-btn';
